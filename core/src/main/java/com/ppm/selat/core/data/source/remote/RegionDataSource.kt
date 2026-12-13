@@ -13,7 +13,7 @@ class RegionDataSource(private val apiService: ApiService) {
     suspend fun getDataProvince(): Flow<ApiResponse<List<ProvinceResponse>>> {
         return flow {
             try {
-                val response = apiService.getListProvince()
+                val response = apiService.getListProvince().data
 
                 if (response.isNotEmpty()){
                     emit(ApiResponse.Success(response))
@@ -30,7 +30,7 @@ class RegionDataSource(private val apiService: ApiService) {
     suspend fun getDataDistrict(num: String): Flow<ApiResponse<List<DistrictResponse>>> {
         return flow {
             try {
-                val response = apiService.getListDistrict(num)
+                val response = apiService.getListDistrict(num).data
 
                 if (response.isNotEmpty()){
                     emit(ApiResponse.Success(response))
@@ -47,7 +47,7 @@ class RegionDataSource(private val apiService: ApiService) {
     suspend fun getDataRegency(num: String): Flow<ApiResponse<List<RegencyResponse>>> {
         return flow {
             try {
-                val response = apiService.getListRegency(num)
+                val response = apiService.getListRegency(num).data
 
                 if (response.isNotEmpty()){
                     emit(ApiResponse.Success(response))
@@ -64,7 +64,7 @@ class RegionDataSource(private val apiService: ApiService) {
     suspend fun getDataVillage(num: String): Flow<ApiResponse<List<VillageResponse>>> {
         return flow {
             try {
-                val response = apiService.getListVillage(num)
+                val response = apiService.getListVillage(num).data
 
                 if (response.isNotEmpty()){
                     emit(ApiResponse.Success(response))

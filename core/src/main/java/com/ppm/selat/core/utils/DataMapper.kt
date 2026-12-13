@@ -99,7 +99,7 @@ object DataMapper {
         return input.map {
             Regency(
                 id = it.id,
-                provinceId = it.provinceId,
+                provinceId = it.id.substringBeforeLast('.'),
                 name = it.name
             )
         }
@@ -109,7 +109,7 @@ object DataMapper {
         return input.map {
             District(
                 id = it.id,
-                regencyId = it.regencyId,
+                regencyId = it.id.substringBeforeLast('.'),
                 name = it.name
             )
         }
@@ -119,7 +119,7 @@ object DataMapper {
         return input.map {
             Village(
                 id = it.id,
-                districtId = it.districtId,
+                districtId = it.id.substringBeforeLast('.'),
                 name = it.name
             )
         }

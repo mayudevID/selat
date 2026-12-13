@@ -42,7 +42,7 @@ val networkModule = module {
     }
     single {
         val retrofit = Retrofit.Builder()
-            .baseUrl("https://www.emsifa.com/api-wilayah-indonesia/api/")
+            .baseUrl("https://www.emsifa.com/api-wilayah-indonesia/v2/")
             .addConverterFactory(GsonConverterFactory.create())
             .client(get())
             .build()

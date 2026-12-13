@@ -7,8 +7,5 @@ data class VillageResponse(
     val name: String,
 
     @field:SerializedName("id")
-    val id: String,
-
-    @field:SerializedName("district_id")
-    val districtId: String
+    val id: String
 )

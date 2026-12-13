@@ -3,7 +3,7 @@ plugins {
     id 'org.jetbrains.kotlin.android'
     id "kotlin-parcelize"
     id 'com.google.gms.google-services'
-    id "org.jetbrains.kotlin.plugin.serialization" version "1.7.20"
+    id 'org.jetbrains.kotlin.plugin.serialization'
     id 'com.google.android.libraries.mapsplatform.secrets-gradle-plugin'
     id 'com.google.firebase.crashlytics'
 }
@@ -15,7 +15,7 @@ android {
     compileSdk 34
 
     buildFeatures {
-        viewBinding true
+        viewBinding = true
     }
 
     defaultConfig {
@@ -41,7 +41,7 @@ android {
     kotlinOptions {
         jvmTarget = '11'
     }
-    namespace 'com.ppm.selat'
+    namespace = 'com.ppm.selat'
 }
 
 dependencies {
