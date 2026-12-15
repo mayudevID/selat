@@ -22,7 +22,7 @@ class LoginViewModel(private val authUseCase: AuthUseCase) : ViewModel() {
     }
 
     fun loginAccount() =
-        authUseCase.loginToFirebase(
+        authUseCase.signIn(
             LoginData(
                 email = emailFlow.value,
                 password = AESEncryption.encrypt(passwordFlow.value)!!,

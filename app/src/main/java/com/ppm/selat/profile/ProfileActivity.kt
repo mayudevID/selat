@@ -20,7 +20,7 @@ import com.canhub.cropper.CropImageView
 import com.canhub.cropper.options
 import com.ppm.selat.R
 import com.ppm.selat.auth.login.LoginActivity
-import com.ppm.selat.core.data.Resource
+import com.ppm.selat.core.domain.result.Resource
 import com.ppm.selat.core.utils.isNetworkAvailable
 import com.ppm.selat.databinding.ActivityProfileBinding
 import com.ppm.selat.detail_profile.DetailProfileActivity
@@ -210,7 +210,7 @@ class ProfileActivity : SelatActivity() {
         okButton.setOnClickListener{
             dialog.dismiss()
             val dialogLoading = startLoadingDialog("Proses keluar...", this)
-            profileViewModel.logoutFromFirebase().observe(this) { result ->
+            profileViewModel.signOut().observe(this) { result ->
                 if (result != null) {
                     when (result) {
                         is Resource.Loading -> {

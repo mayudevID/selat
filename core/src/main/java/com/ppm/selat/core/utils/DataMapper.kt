@@ -1,82 +1,123 @@
 package com.ppm.selat.core.utils
 
-import android.icu.number.IntegerWidth
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.GeoPoint
 import com.ppm.selat.core.data.source.remote.response.*
 import com.ppm.selat.core.domain.model.*
 
+class DataMappingException(message: String) : IllegalArgumentException(message)
+
 fun documentSnapshotToCar(data: DocumentSnapshot): Car {
+    val geoPoint = data.getGeoPoint("latlng")
+        ?: throw DataMappingException("Required field 'latlng' is missing or invalid")
+    return mapCarData(data.id, data.data.orEmpty(), geoPoint.latitude to geoPoint.longitude)
+}
+
+fun mapCarData(id: String, fields: Map<String, Any?>, coordinates: Pair<Double, Double>): Car {
+    val photo = fields.requiredMap("photo")
+    val spec = fields.requiredMap("spec")
+    val latitude = coordinates.first
+    val longitude = coordinates.second
+    if (!latitude.isFinite() || latitude !in -90.0..90.0 ||
+        !longitude.isFinite() || longitude !in -180.0..180.0
+    ) throw DataMappingException("Field 'latlng' contains invalid coordinates")
+
+    val price = fields.requiredInt("price")
+    val available = fields.requiredInt("available")
+    if (price < 0) throw DataMappingException("Field 'price' cannot be negative")
+    if (available < 0) throw DataMappingException("Field 'available' cannot be negative")
+
     return Car(
-        id = data.id,
-        location =  data["location"].toString(),
-        carImage = documentSnapshotToCarImage(data),
-        carManufacturer = data["manufacturer"].toString(),
-        carBrand = data["brand"].toString(),
-        typeCar = data["type"].toString(),
-        price = Integer.parseInt(data["price"].toString()),
-        rating = data["rating"].toString().toDouble(),
-        yearProduction = Integer.parseInt(data["year_prod"].toString()),
-        available = Integer.parseInt(data["price"].toString()),
-        spec = documentSnapshotToSpec(data),
-        latLng = convertGeoPointToListDouble(data.getGeoPoint("latlng")!!),
+        id = id,
+        location = fields.requiredString("location"),
+        carImage = CarImage(photo.requiredString("primary_photo"), photo.requiredString("side_photo")),
+        carManufacturer = fields.requiredString("manufacturer"),
+        carBrand = fields.requiredString("brand"),
+        typeCar = fields.requiredString("type"),
+        price = price,
+        rating = fields.requiredDouble("rating"),
+        yearProduction = fields.requiredInt("year_prod"),
+        available = available,
+        spec = Spec(spec.requiredString("a"), spec.requiredString("b"), spec.requiredString("c")),
+        latLng = listOf(latitude, longitude),
     )
 }
 
-fun documentSnapshotToCarImage(data: DocumentSnapshot) : CarImage {
-    val dataPhoto  = (data.data?.get("photo") as Map<*, *>)
-    return CarImage(
-        primaryPhoto = dataPhoto["primary_photo"].toString(),
-        sidePhoto = dataPhoto["side_photo"].toString()
-    )
+private fun Map<String, Any?>.requiredString(field: String): String =
+    (this[field] as? String)?.takeIf(String::isNotBlank)
+        ?: throw DataMappingException("Required field '$field' is missing or invalid")
+
+private fun Map<String, Any?>.requiredMap(field: String): Map<String, Any?> {
+    val value = this[field] as? Map<*, *>
+        ?: throw DataMappingException("Required field '$field' is missing or invalid")
+    return value.entries.associate { (key, item) ->
+        (key as? String ?: throw DataMappingException("Field '$field' contains an invalid key")) to item
+    }
 }
 
-fun documentSnapshotToSpec(data: DocumentSnapshot) : Spec {
-    val dataSpec = (data.data?.get("spec") as Map<*, *>)
-    return Spec(
-        a = dataSpec["a"].toString(),
-        b = dataSpec["b"].toString(),
-        c = dataSpec["c"].toString(),
-    )
+private fun Map<String, Any?>.requiredInt(field: String): Int {
+    val value = this[field]
+    val parsed = when (value) {
+        is Int -> value
+        is Long -> value.takeIf { it in Int.MIN_VALUE..Int.MAX_VALUE }?.toInt()
+        is Short -> value.toInt()
+        is Byte -> value.toInt()
+        is Double -> value.takeIf { it.isFinite() && it % 1.0 == 0.0 && it in Int.MIN_VALUE.toDouble()..Int.MAX_VALUE.toDouble() }?.toInt()
+        is Float -> value.takeIf { it.isFinite() && it % 1f == 0f && it in Int.MIN_VALUE.toFloat()..Int.MAX_VALUE.toFloat() }?.toInt()
+        is String -> value.toIntOrNull()
+        else -> null
+    }
+    return parsed ?: throw DataMappingException("Required numeric field '$field' is missing or invalid")
 }
 
-fun documentSnapshotToDataTypePay(data: DocumentSnapshot) : DataTypePay {
+private fun Map<String, Any?>.requiredDouble(field: String): Double {
+    val value = this[field]
+    val parsed = when (value) {
+        is Number -> value.toDouble()
+        is String -> value.toDoubleOrNull()
+        else -> null
+    }
+    return parsed?.takeIf(Double::isFinite)
+        ?: throw DataMappingException("Required numeric field '$field' is missing or invalid")
+}
+
+fun convertGeoPointToListDouble(geoPoint: GeoPoint): List<Double> =
+    listOf(geoPoint.latitude, geoPoint.longitude)
+
+fun documentSnapshotToDataTypePay(data: DocumentSnapshot): DataTypePay {
+    val fields = data.data.orEmpty()
     return DataTypePay(
         id = data.id,
-        number = data["number"] as String,
-        type = data["type"] as String,
-        value = Integer.parseInt(data["value"].toString()),
-        name = data["name"] as String
+        number = fields["number"] as? String ?: throw DataMappingException("Invalid payment number"),
+        type = fields["type"] as? String ?: throw DataMappingException("Invalid payment type"),
+        value = fields["value"].asInt("value"),
+        name = fields["name"] as? String ?: throw DataMappingException("Invalid payment name")
     )
 }
 
-fun convertGeoPointToListDouble(geoPoint: GeoPoint) : List<Double> {
-    return listOf(geoPoint.latitude, geoPoint.longitude)
-}
+private fun Any?.asInt(field: String): Int = when (this) {
+    is Int -> this
+    is Long -> takeIf { it in Int.MIN_VALUE..Int.MAX_VALUE }?.toInt()
+    is String -> toIntOrNull()
+    else -> null
+} ?: throw DataMappingException("Required numeric field '$field' is missing or invalid")
 
-fun convertToListOrderData(doc: DocumentSnapshot) : List<OrderData> {
-    if (doc.exists()) {
-        val mapOfOrder = doc.data as Map<*, *>
-        val listOrderData = ArrayList<OrderData>()
-        mapOfOrder.map {
-            val orderData = it.value as Map<*, *>
-            listOrderData.add(
-                OrderData(
-                    id = orderData["id"] as String,
-                    idCar = orderData["carId"] as String,
-                    brand = orderData["brand"] as String,
-                    manufacturer = orderData["manufacturer"] as String,
-                    dateOrder = orderData["dateOrder"] as String,
-                    paymentTypeName =  orderData["paymentTypeName"] as String,
-                    price = (orderData["price"] as Long).toInt(),
-                    rentDays = (orderData["rentDays"] as Long).toInt(),
-                    paymentNumber = orderData["paymentNumber"] as String
-                )
-            )
-        }
-        return listOrderData
-    } else {
-        return listOf()
+fun convertToListOrderData(doc: DocumentSnapshot): List<OrderData> {
+    val raw = doc.data ?: return emptyList()
+    return raw.map { (key, value) ->
+        val order = (value as? Map<*, *>)?.entries?.associate { entry ->
+            val name = entry.key as? String ?: throw DataMappingException("Invalid order field in '$key'")
+            name to entry.value
+        } ?: throw DataMappingException("Invalid order '$key'")
+        fun requiredString(field: String) = order[field] as? String
+            ?: throw DataMappingException("Required order field '$field' is invalid")
+        OrderData(
+            id = requiredString("id"), idCar = requiredString("carId"),
+            brand = requiredString("brand"), manufacturer = requiredString("manufacturer"),
+            dateOrder = requiredString("dateOrder"), paymentTypeName = requiredString("paymentTypeName"),
+            price = order["price"].asInt("price"), rentDays = order["rentDays"].asInt("rentDays"),
+            paymentNumber = requiredString("paymentNumber")
+        )
     }
 }
 

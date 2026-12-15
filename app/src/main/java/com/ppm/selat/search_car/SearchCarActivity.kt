@@ -13,8 +13,9 @@ import androidx.activity.OnBackPressedCallback
 import androidx.core.widget.doOnTextChanged
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
-import com.ppm.selat.core.data.Resource
+import com.ppm.selat.core.domain.result.Resource
 import com.ppm.selat.core.domain.model.Car
+import com.ppm.selat.navigation.toNavigationData
 import com.ppm.selat.core.ui.pick_car.ListAvailableCarAdapter
 import com.ppm.selat.databinding.ActivitySearchCarBinding
 import com.ppm.selat.detail_car.DetailCarActivity
@@ -79,7 +80,7 @@ class SearchCarActivity : SelatActivity() {
             ListAvailableCarAdapter.OnItemClickCallback {
             override fun onItemClicked(data: Car) {
                 val intent = Intent(this@SearchCarActivity, DetailCarActivity::class.java)
-                intent.putExtra("CAR_DATA", data)
+                intent.putExtra("CAR_DATA", data.toNavigationData())
                 startActivity(intent)
             }
 

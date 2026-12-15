@@ -29,7 +29,6 @@ class ListPaymentMethodAdapter(private var listDataTypePay: ArrayList<DataTypePa
 
     interface OnItemClickCallback {
         fun onItemClicked(data: DataTypePay)
-        fun onItemDeleted(data: Int)
     }
 
     fun setOnItemClickCallback(onItemClickCallback: OnItemClickCallback) {

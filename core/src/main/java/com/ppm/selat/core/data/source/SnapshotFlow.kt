@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.callbackFlow
 fun DocumentReference.snapshotFlow(): Flow<DocumentSnapshot> = callbackFlow {
     val listenerRegistration = addSnapshotListener { value, error ->
         if (error != null) {
-            close()
+            close(error)
             return@addSnapshotListener
         }
         if (value != null)

@@ -20,7 +20,7 @@ import com.ppm.selat.R
 import com.ppm.selat.auth.register.RegisterActivity
 import com.ppm.selat.auth.reset_password.ResetPasswordActivity
 import com.ppm.selat.auth.reset_password.ResetPasswordViewModel
-import com.ppm.selat.core.data.Resource
+import com.ppm.selat.core.domain.result.Resource
 import com.ppm.selat.core.utils.emailPattern
 import com.ppm.selat.databinding.ActivityLoginBinding
 import com.ppm.selat.home.HomeActivity

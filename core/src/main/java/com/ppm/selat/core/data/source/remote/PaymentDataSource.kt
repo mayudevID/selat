@@ -54,7 +54,7 @@ class PaymentDataSource(firestore: FirebaseFirestore) {
                 }
                 emit(FirebaseResponse.Success(true))
             } catch (e: FirebaseFirestoreException) {
-                emit(FirebaseResponse.Error(e.message.toString()))
+                emit(FirebaseResponse.Error("Operasi pembayaran tidak dapat diproses."))
             }
         }
     }
@@ -65,7 +65,7 @@ class PaymentDataSource(firestore: FirebaseFirestore) {
                 val listTransaction = orderDb.document(uid).get().await()
                 emit(FirebaseResponse.Success(listTransaction))
             } catch (e: FirebaseFirestoreException) {
-                emit(FirebaseResponse.Error(e.message.toString()))
+                emit(FirebaseResponse.Error("Operasi pembayaran tidak dapat diproses."))
             }
         }
     }
@@ -76,7 +76,7 @@ class PaymentDataSource(firestore: FirebaseFirestore) {
                 val listPaymentMethod = paymentMethodDB.document(uid).collection("PAYMENT_METHOD").get().await()
                 emit(FirebaseResponse.Success(listPaymentMethod))
             } catch (e: FirebaseFirestoreException) {
-                emit(FirebaseResponse.Error(e.message.toString()))
+                emit(FirebaseResponse.Error("Operasi pembayaran tidak dapat diproses."))
             }
         }
     }
@@ -98,7 +98,7 @@ class PaymentDataSource(firestore: FirebaseFirestore) {
                         .set(mapData).await()
                 emit(FirebaseResponse.Success(true))
             } catch (e: FirebaseFirestoreException) {
-                emit(FirebaseResponse.Error(e.message.toString()))
+                emit(FirebaseResponse.Error("Operasi pembayaran tidak dapat diproses."))
             }
         }
     }
@@ -113,7 +113,7 @@ class PaymentDataSource(firestore: FirebaseFirestore) {
                 colPayMethod.document(dataTypePay.id).delete().await()
                 emit(FirebaseResponse.Success(true))
             } catch (e: FirebaseFirestoreException) {
-                emit(FirebaseResponse.Error(e.message.toString()))
+                emit(FirebaseResponse.Error("Operasi pembayaran tidak dapat diproses."))
             }
         }
     }

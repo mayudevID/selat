@@ -73,9 +73,7 @@ dependencies {
     implementation libs.image.cropper
     implementation libs.pinview
     implementation libs.justifiedtextview
-    implementation libs.dexter
     implementation libs.glide
-    implementation libs.itext
     implementation libs.koin.android
     implementation libs.koin.android.compat
 

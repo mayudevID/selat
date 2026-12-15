@@ -5,7 +5,7 @@ import com.ppm.selat.SelatActivity
 import android.os.Bundle
 import android.view.View
 import androidx.recyclerview.widget.LinearLayoutManager
-import com.ppm.selat.core.data.Resource
+import com.ppm.selat.core.domain.result.Resource
 import com.ppm.selat.core.ui.login_history.ListLoginHistoryAdapter
 import com.ppm.selat.databinding.ActivityLoginHistoryBinding
 import org.koin.androidx.viewmodel.ext.android.viewModel

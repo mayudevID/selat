@@ -18,7 +18,7 @@ import androidx.core.widget.doAfterTextChanged
 import androidx.core.widget.doOnTextChanged
 import com.chaos.view.PinView
 import com.ppm.selat.R
-import com.ppm.selat.core.data.Resource
+import com.ppm.selat.core.domain.result.Resource
 import com.ppm.selat.core.utils.*
 import com.ppm.selat.databinding.ActivityEditProfileBinding
 import com.ppm.selat.startLoadingDialog

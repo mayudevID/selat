@@ -1,28 +1,24 @@
 package com.ppm.selat.core.domain.usecase
 
-import android.net.Uri
-import com.google.firebase.auth.FirebaseUser
-import com.ppm.selat.core.data.Resource
+import com.ppm.selat.core.domain.result.Resource
 import com.ppm.selat.core.domain.model.LoginData
 import com.ppm.selat.core.domain.model.RegisterData
 import com.ppm.selat.core.domain.model.UserData
-import com.ppm.selat.core.utils.TypeDataEdit
+import com.ppm.selat.core.domain.model.TypeDataEdit
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 
 interface AuthUseCase {
-    fun loginToFirebase(loginData: LoginData) : Flow<Resource<Boolean>>
-    fun registerToFirebase(registerData: RegisterData) : Flow<Resource<Boolean>>
-    fun getUserStream() : MutableStateFlow<UserData>
-    fun isUserSigned() : Flow<Boolean>
-    fun logoutFromFirebase() : Flow<Resource<Boolean>>
+    fun signIn(loginData: LoginData) : Flow<Resource<Boolean>>
+    fun signUp(registerData: RegisterData) : Flow<Resource<Boolean>>
+    fun observeUser() : StateFlow<UserData>
+    fun observeAuthentication() : Flow<Boolean>
+    fun signOut() : Flow<Resource<Boolean>>
     fun updateProfile(typeDataEdit: TypeDataEdit, data: String, pass: String) : Flow<Resource<Boolean>>
-    fun updatePhoto(photo: Uri) : Flow<Resource<String>>
+    fun updatePhoto(photoUri: String) : Flow<Resource<String>>
     fun saveNewUserData(user: UserData) : Flow<Resource<Boolean>>
     fun resetPassword(email: String) : Flow<Resource<Boolean>>
-    fun getPassword() : Flow<Resource<String>>
     fun getPIN() : Flow<Resource<String>>
     fun setPIN(PIN: String) : Flow<Resource<Boolean>>
     fun getHistoryLogin() : Flow<Resource<List<List<String>>>>
-    fun disablePersistence() : Boolean
 }

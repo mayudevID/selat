@@ -14,7 +14,7 @@ import android.widget.TextView
 import androidx.core.widget.doAfterTextChanged
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.ppm.selat.R
-import com.ppm.selat.core.data.Resource
+import com.ppm.selat.core.domain.result.Resource
 import com.ppm.selat.core.domain.model.DataTypePay
 import com.ppm.selat.core.ui.payment_method.ListPaymentMethodAdapter
 import com.ppm.selat.core.utils.isNetworkAvailable
@@ -51,10 +51,6 @@ class PaymentMethodActivity : SelatActivity() {
             ListPaymentMethodAdapter.OnItemClickCallback {
             override fun onItemClicked(data: DataTypePay) {
                 showDeleteDialog(data)
-            }
-
-            override fun onItemDeleted(data: Int) {
-                TODO("Not yet implemented")
             }
 
         })

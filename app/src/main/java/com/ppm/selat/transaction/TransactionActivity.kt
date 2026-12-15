@@ -6,8 +6,9 @@ import android.content.Intent
 import android.os.Bundle
 import android.view.View
 import androidx.recyclerview.widget.LinearLayoutManager
-import com.ppm.selat.core.data.Resource
+import com.ppm.selat.core.domain.result.Resource
 import com.ppm.selat.core.domain.model.OrderData
+import com.ppm.selat.navigation.toNavigationData
 import com.ppm.selat.core.ui.transaction.ListTransactionAdapter
 import com.ppm.selat.core.utils.isNetworkAvailable
 import com.ppm.selat.databinding.ActivityTransactionBinding
@@ -76,7 +77,7 @@ class TransactionActivity : SelatActivity() {
                             listTransactionAdapter.setOnItemClickCallback(object : ListTransactionAdapter.OnItemClickCallback {
                                 override fun onItemCheckedClicked(data: OrderData) {
                                     val intent = Intent(this@TransactionActivity, ProofBookingActivity::class.java)
-                                    intent.putExtra("ORDER_DATA", data)
+                                    intent.putExtra("ORDER_DATA", data.toNavigationData())
                                     startActivity(intent)
                                 }
 
@@ -110,7 +111,7 @@ class TransactionActivity : SelatActivity() {
                             dialog.dismiss()
                             finish()
                             val intent = Intent(this@TransactionActivity, PaymentActivity::class.java)
-                            intent.putExtra("CAR_DATA", result.data!!)
+                            intent.putExtra("CAR_DATA", result.data!!.toNavigationData())
                             startActivity(intent)
                         }
                         is Resource.Error -> {

@@ -22,7 +22,6 @@ class SplashActivity : SelatActivity() {
         setContentView(R.layout.activity_splash)
 
         supportActionBar?.hide()
-        splashViewModel.disablePersistence()
 
         Handler(Looper.getMainLooper()).postDelayed({
             splashViewModel.isUserSigned.observe(this) {

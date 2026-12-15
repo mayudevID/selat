@@ -18,6 +18,7 @@ import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import com.ppm.selat.R
 import com.ppm.selat.core.domain.model.OrderData
+import com.ppm.selat.navigation.requireOrderData
 import com.ppm.selat.core.utils.setLogo
 import com.ppm.selat.databinding.ActivityFinishPaymentBinding
 import com.ppm.selat.home.HomeActivity
@@ -39,11 +40,7 @@ class FinishPaymentActivity : SelatActivity() {
 
         supportActionBar?.hide()
 
-        orderData = if (Build.VERSION.SDK_INT >= 33) {
-            intent.getParcelableExtra("ORDER_DATA", OrderData::class.java)!!
-        } else {
-            intent.getParcelableExtra("ORDER_DATA")!!
-        }
+        orderData = intent.requireOrderData()
 
         nameProfile = intent.getStringExtra("NAME_PROFILE")!!
 

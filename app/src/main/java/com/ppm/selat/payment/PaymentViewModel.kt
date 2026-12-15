@@ -30,7 +30,7 @@ class PaymentViewModel(
     )
 
     fun getPIN() = authUseCase.getPIN().asLiveData()
-    fun getDataProfile() = authUseCase.getUserStream()
+    fun getDataProfile() = authUseCase.observeUser()
 
     @SuppressLint("SimpleDateFormat")
     private fun getDate(): String {

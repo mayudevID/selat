@@ -16,6 +16,10 @@ class UserFirestoreDataSource(private val firestore: FirebaseFirestore) {
     private lateinit var pinDb: CollectionReference
     private lateinit var historyLoginDb: CollectionReference
 
+    init {
+        initFirestore()
+    }
+
     private fun initFirestore() {
         userDb = firestore.collection("users")
         pinDb = firestore.collection("PIN")
@@ -41,7 +45,7 @@ class UserFirestoreDataSource(private val firestore: FirebaseFirestore) {
                 }
                 emit(FirebaseResponse.Success(user))
             } catch (e: FirebaseFirestoreException) {
-                emit(FirebaseResponse.Error(e.message.toString()))
+                emit(FirebaseResponse.Error("Data profil tidak dapat diproses."))
             }
         }
     }
@@ -65,7 +69,7 @@ class UserFirestoreDataSource(private val firestore: FirebaseFirestore) {
                 pinDb.document(id).set(mapOf("PIN" to registerData.PIN)).await()
                 emit(FirebaseResponse.Success(true))
             } catch (e: FirebaseFirestoreException) {
-                emit(FirebaseResponse.Error(e.message.toString()))
+                emit(FirebaseResponse.Error("Data profil tidak dapat diproses."))
             }
         }
     }
@@ -114,7 +118,7 @@ class UserFirestoreDataSource(private val firestore: FirebaseFirestore) {
                 userDb.document(uid).update(dataMap).await()
                 emit(FirebaseResponse.Success(true))
             } catch (e: FirebaseFirestoreException) {
-                emit(FirebaseResponse.Error(e.message.toString()))
+                emit(FirebaseResponse.Error("Data profil tidak dapat diproses."))
             }
         }
     }
@@ -128,7 +132,7 @@ class UserFirestoreDataSource(private val firestore: FirebaseFirestore) {
                 userDb.document(uid).update(nameData).await()
                 emit(FirebaseResponse.Success(true))
             } catch (e: FirebaseFirestoreException) {
-                emit(FirebaseResponse.Error(e.message.toString()))
+                emit(FirebaseResponse.Error("Data profil tidak dapat diproses."))
             }
         }
     }
@@ -139,7 +143,7 @@ class UserFirestoreDataSource(private val firestore: FirebaseFirestore) {
                 val result = pinDb.document(uid).get().await()
                 emit(FirebaseResponse.Success(result["PIN"].toString()))
             } catch (e: FirebaseFirestoreException) {
-                emit(FirebaseResponse.Error(e.message.toString()))
+                emit(FirebaseResponse.Error("Data profil tidak dapat diproses."))
             }
         }
     }
@@ -150,7 +154,7 @@ class UserFirestoreDataSource(private val firestore: FirebaseFirestore) {
                 pinDb.document(uid).set(mapOf("PIN" to PIN)).await()
                 emit(FirebaseResponse.Success(true))
             } catch (e: FirebaseFirestoreException) {
-                emit(FirebaseResponse.Error(e.message.toString()))
+                emit(FirebaseResponse.Error("Data profil tidak dapat diproses."))
             }
         }
     }
@@ -161,15 +165,9 @@ class UserFirestoreDataSource(private val firestore: FirebaseFirestore) {
                 val result = historyLoginDb.document(uid).get().await()
                 emit(FirebaseResponse.Success(result))
             } catch (e: FirebaseFirestoreException) {
-                emit(FirebaseResponse.Error(e.message.toString()))
+                emit(FirebaseResponse.Error("Data profil tidak dapat diproses."))
             }
         }
     }
 
-    fun disablePersistence(): Boolean {
-        val settings = FirebaseFirestoreSettings.Builder().setPersistenceEnabled(false).build()
-        firestore.firestoreSettings = settings
-        initFirestore()
-        return true
-    }
 }

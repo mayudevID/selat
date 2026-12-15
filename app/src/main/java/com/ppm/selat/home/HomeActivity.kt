@@ -17,12 +17,13 @@ import androidx.core.view.updateLayoutParams
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.bumptech.glide.Glide
 import com.bumptech.glide.load.engine.DiskCacheStrategy
-import com.ppm.selat.core.data.Resource
+import com.ppm.selat.core.domain.result.Resource
 import com.ppm.selat.core.ui.home.ListCarManufacturerAdapter
 import com.ppm.selat.core.ui.home.ListSedanAdapter
 import com.ppm.selat.core.ui.home.ListSuvAdapter
 import com.ppm.selat.databinding.ActivityHomeBinding
 import com.ppm.selat.core.domain.model.Car
+import com.ppm.selat.navigation.toNavigationData
 import com.ppm.selat.core.utils.*
 import com.ppm.selat.detail_car.DetailCarActivity
 import com.ppm.selat.profile.ProfileActivity
@@ -239,7 +240,7 @@ class HomeActivity : SelatActivity() {
         listSedanAdapter.setOnItemClickCallback(object : ListSedanAdapter.OnItemClickCallback {
             override fun onItemClicked(data: Car) {
                 val intent = Intent(this@HomeActivity, DetailCarActivity::class.java)
-                intent.putExtra("CAR_DATA", data)
+                intent.putExtra("CAR_DATA", data.toNavigationData())
                 startActivity(intent)
             }
 
@@ -250,7 +251,7 @@ class HomeActivity : SelatActivity() {
         listSuvAdapter.setOnItemClickCallback(object : ListSuvAdapter.OnItemClickCallback {
             override fun onItemClicked(data: Car) {
                 val intent = Intent(this@HomeActivity, DetailCarActivity::class.java)
-                intent.putExtra("CAR_DATA", data)
+                intent.putExtra("CAR_DATA", data.toNavigationData())
                 startActivity(intent)
             }
 

@@ -1,12 +1,13 @@
 package com.ppm.selat.core.data
 
+import com.ppm.selat.core.domain.result.Resource
 import com.ppm.selat.core.data.source.remote.AuthDataSource
-import com.ppm.selat.core.data.source.remote.CarFirestoreDataSource
 import com.ppm.selat.core.data.source.remote.PaymentDataSource
 import com.ppm.selat.core.data.source.remote.network.FirebaseResponse
 import com.ppm.selat.core.domain.model.DataTypePay
 import com.ppm.selat.core.domain.model.OrderData
 import com.ppm.selat.core.domain.repository.IPaymentRepository
+import com.ppm.selat.core.domain.repository.ICarRepository
 import com.ppm.selat.core.utils.convertToListOrderData
 import com.ppm.selat.core.utils.documentSnapshotToDataTypePay
 import kotlinx.coroutines.flow.Flow
@@ -16,32 +17,27 @@ import kotlinx.coroutines.flow.flow
 class PaymentRepository(
     private val paymentDataSource: PaymentDataSource,
     private val authDataSource: AuthDataSource,
-    private val carFirestoreDataSource: CarFirestoreDataSource,
+    private val carRepository: ICarRepository,
 ) :
     IPaymentRepository {
-    override fun addOrder(orderData: OrderData): Flow<Resource<OrderData>> {
-        return flow {
-            emit(Resource.Loading())
-            val getDataAvailable = carFirestoreDataSource.getAvailableCar(orderData.idCar)
-            when (getDataAvailable.first()) {
-                0 -> {
+    override fun addOrder(orderData: OrderData): Flow<Resource<OrderData>> = flow {
+        emit(Resource.Loading())
+        when (val availability = carRepository.getAvailableCar(orderData.idCar).first()) {
+            is Resource.Success -> {
+                if ((availability.data ?: 0) <= 0) {
                     emit(Resource.Error("EMPTY"))
-                }
-                else -> {
-                    val orderProcess = paymentDataSource.addOrder(orderData, authDataSource.getUidUser())
-                    when (val result = orderProcess.first()) {
-                        is FirebaseResponse.Success -> {
-                            emit(Resource.Success(orderData))
-                        }
-                        is FirebaseResponse.Error -> {
-                            emit(Resource.Error(result.errorMessage))
-                        }
-                        is FirebaseResponse.Empty -> {
-
-                        }
+                } else {
+                    when (val result = paymentDataSource.addOrder(orderData, authDataSource.getUidUser()).first()) {
+                        is FirebaseResponse.Success -> emit(Resource.Success(orderData))
+                        is FirebaseResponse.Error -> emit(Resource.Error(result.errorMessage))
+                        is FirebaseResponse.Empty -> emit(Resource.Error("Operasi pembayaran tidak menghasilkan respons"))
                     }
                 }
             }
+            is Resource.Error -> emit(
+                Resource.Error(availability.message ?: "Ketersediaan tidak dapat diperiksa", error = availability.error)
+            )
+            is Resource.Loading -> emit(Resource.Error("Ketersediaan tidak dapat diperiksa"))
         }
     }
 
@@ -58,15 +54,9 @@ class PaymentRepository(
                     emit(Resource.Error(result.errorMessage))
 
                 }
-                is FirebaseResponse.Empty -> {
-
-                }
+                is FirebaseResponse.Empty -> emit(Resource.Error("Operasi tidak menghasilkan respons"))
             }
         }
-    }
-
-    override fun getPaymentData(): Flow<Resource<OrderData>> {
-        TODO("Not yet implemented")
     }
 
     override fun getListPaymentMethod(): Flow<Resource<List<DataTypePay>>> {
@@ -84,9 +74,7 @@ class PaymentRepository(
                 is FirebaseResponse.Error -> {
                     emit(Resource.Error(result.errorMessage))
                 }
-                is FirebaseResponse.Empty -> {
-
-                }
+                is FirebaseResponse.Empty -> emit(Resource.Error("Operasi tidak menghasilkan respons"))
             }
         }
     }
@@ -102,9 +90,7 @@ class PaymentRepository(
                 is FirebaseResponse.Error -> {
                     emit(Resource.Error(result.errorMessage))
                 }
-                is FirebaseResponse.Empty -> {
-
-                }
+                is FirebaseResponse.Empty -> emit(Resource.Error("Operasi tidak menghasilkan respons"))
             }
         }
     }
@@ -120,9 +106,7 @@ class PaymentRepository(
                 is FirebaseResponse.Error -> {
                     emit(Resource.Error(result.errorMessage))
                 }
-                is FirebaseResponse.Empty -> {
-
-                }
+                is FirebaseResponse.Empty -> emit(Resource.Error("Operasi tidak menghasilkan respons"))
             }
         }
     }

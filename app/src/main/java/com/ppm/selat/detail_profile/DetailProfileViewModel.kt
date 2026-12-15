@@ -4,5 +4,5 @@ import androidx.lifecycle.ViewModel
 import com.ppm.selat.core.domain.usecase.AuthUseCase
 
 class DetailProfileViewModel(private val authUseCase: AuthUseCase): ViewModel() {
-    fun getDataStream() = authUseCase.getUserStream()
+    fun getDataStream() = authUseCase.observeUser()
 }

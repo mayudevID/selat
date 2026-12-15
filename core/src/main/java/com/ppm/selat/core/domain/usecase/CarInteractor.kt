@@ -1,9 +1,9 @@
 package com.ppm.selat.core.domain.usecase
 
-import com.ppm.selat.core.data.Resource
+import com.ppm.selat.core.domain.result.Resource
 import com.ppm.selat.core.domain.model.Car
-import com.ppm.selat.core.utils.Manufacturer
-import com.ppm.selat.core.utils.TypeCar
+import com.ppm.selat.core.domain.model.Manufacturer
+import com.ppm.selat.core.domain.model.TypeCar
 import com.ppm.selat.core.domain.repository.ICarRepository
 import kotlinx.coroutines.flow.Flow
 

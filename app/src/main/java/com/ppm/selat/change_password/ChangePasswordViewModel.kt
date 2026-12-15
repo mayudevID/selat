@@ -6,6 +6,6 @@ import com.ppm.selat.core.domain.usecase.AuthUseCase
 import kotlinx.coroutines.flow.first
 
 class ChangePasswordViewModel(private val authUseCase: AuthUseCase): ViewModel() {
-    fun getUserNow() = authUseCase.getUserStream()
+    fun getUserNow() = authUseCase.observeUser()
     fun resetPassword(email: String) = authUseCase.resetPassword(email).asLiveData()
 }

@@ -17,8 +17,10 @@ import com.bumptech.glide.load.engine.GlideException
 import com.bumptech.glide.request.RequestListener
 import com.bumptech.glide.request.target.Target
 import com.ppm.selat.R
-import com.ppm.selat.core.data.Resource
 import com.ppm.selat.core.domain.model.Car
+import com.ppm.selat.core.domain.result.Resource
+import com.ppm.selat.navigation.requireCarData
+import com.ppm.selat.navigation.toNavigationData
 import com.ppm.selat.databinding.ActivityDetailCarBinding
 import com.ppm.selat.location_car.LocationCarActivity
 import com.ppm.selat.payment.PaymentActivity
@@ -41,11 +43,7 @@ class DetailCarActivity : SelatActivity() {
         binding.payButton.isClickable = false
         binding.payButton.alpha = 0.5F
 
-        carData = if (Build.VERSION.SDK_INT >= 33) {
-            intent.getParcelableExtra("CAR_DATA", Car::class.java)!!
-        } else {
-            intent.getParcelableExtra("CAR_DATA")!!
-        }
+        carData = intent.requireCarData()
 
         setUpListener()
         setUpPage()
@@ -122,16 +120,31 @@ class DetailCarActivity : SelatActivity() {
             detailCarViewModel.getAvailableCar(carData.id).observe(this@DetailCarActivity) {
                 result ->
                 if (result != null) {
-                    if (result > 0)   {
-                        binding.payButton.alpha = 1F
-                        availableStatus.text = "Tersedia - $result"
-                        availableStatus.setTextColor(Color.parseColor("#228C22"))
-                        payButton.isClickable = true
-                    } else {
-                        binding.payButton.alpha = 0.4F
-                        availableStatus.text = "Kosong - $result"
-                        availableStatus.setTextColor(Color.parseColor("#FF0000"))
-                        payButton.isClickable = false
+                    when (result) {
+                        is Resource.Success -> {
+                            val available = result.data ?: 0
+                            if (available > 0) {
+                                binding.payButton.alpha = 1F
+                                availableStatus.text = "Tersedia - $available"
+                                availableStatus.setTextColor(Color.parseColor("#228C22"))
+                                payButton.isClickable = true
+                            } else {
+                                binding.payButton.alpha = 0.4F
+                                availableStatus.text = "Kosong - $available"
+                                availableStatus.setTextColor(Color.parseColor("#FF0000"))
+                                payButton.isClickable = false
+                            }
+                        }
+                        is Resource.Error -> {
+                            binding.payButton.alpha = 0.4F
+                            availableStatus.text = "Ketersediaan tidak dapat dimuat"
+                            availableStatus.setTextColor(Color.parseColor("#FF0000"))
+                            payButton.isClickable = false
+                        }
+                        is Resource.Loading -> {
+                            binding.payButton.alpha = 0.4F
+                            payButton.isClickable = false
+                        }
                     }
                 }
             }
@@ -145,13 +158,13 @@ class DetailCarActivity : SelatActivity() {
 
         binding.mapsDisplay.setOnClickListener {
             val intent = Intent(this, LocationCarActivity::class.java)
-            intent.putExtra("CAR_DATA", carData)
+            intent.putExtra("CAR_DATA", carData.toNavigationData())
             startActivity(intent)
         }
 
         binding.payButton.setOnClickListener {
             val intent = Intent(this, PaymentActivity::class.java)
-            intent.putExtra("CAR_DATA", carData)
+            intent.putExtra("CAR_DATA", carData.toNavigationData())
             startActivity(intent)
         }
     }

@@ -1,9 +1,9 @@
 package com.ppm.selat.core.data.source.remote
 
-import android.util.Log
 import com.ppm.selat.core.data.source.remote.network.ApiResponse
 import com.ppm.selat.core.data.source.remote.network.ApiService
 import com.ppm.selat.core.data.source.remote.response.*
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -20,9 +20,10 @@ class RegionDataSource(private val apiService: ApiService) {
                 } else {
                     emit(ApiResponse.Empty)
                 }
-            } catch (e : Exception){
-                emit(ApiResponse.Error(e.toString()))
-                Log.e("RemoteDataSource", e.toString())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                emit(ApiResponse.Error("Layanan wilayah tidak dapat dijangkau"))
             }
         }.flowOn(Dispatchers.IO)
     }
@@ -37,9 +38,10 @@ class RegionDataSource(private val apiService: ApiService) {
                 } else {
                     emit(ApiResponse.Empty)
                 }
-            } catch (e : Exception){
-                emit(ApiResponse.Error(e.toString()))
-                Log.e("RemoteDataSource", e.toString())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                emit(ApiResponse.Error("Layanan wilayah tidak dapat dijangkau"))
             }
         }.flowOn(Dispatchers.IO)
     }
@@ -54,9 +56,10 @@ class RegionDataSource(private val apiService: ApiService) {
                 } else {
                     emit(ApiResponse.Empty)
                 }
-            } catch (e : Exception){
-                emit(ApiResponse.Error(e.toString()))
-                Log.e("RemoteDataSource", e.toString())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                emit(ApiResponse.Error("Layanan wilayah tidak dapat dijangkau"))
             }
         }.flowOn(Dispatchers.IO)
     }
@@ -71,9 +74,10 @@ class RegionDataSource(private val apiService: ApiService) {
                 } else {
                     emit(ApiResponse.Empty)
                 }
-            } catch (e : Exception){
-                emit(ApiResponse.Error(e.toString()))
-                Log.e("RemoteDataSource", e.toString())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                emit(ApiResponse.Error("Layanan wilayah tidak dapat dijangkau"))
             }
         }.flowOn(Dispatchers.IO)
     }

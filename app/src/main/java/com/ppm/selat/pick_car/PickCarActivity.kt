@@ -8,8 +8,9 @@ import android.view.View
 import android.widget.AdapterView
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.ppm.selat.R
-import com.ppm.selat.core.data.Resource
+import com.ppm.selat.core.domain.result.Resource
 import com.ppm.selat.core.domain.model.Car
+import com.ppm.selat.navigation.toNavigationData
 import com.ppm.selat.core.ui.pick_car.ListAvailableCarAdapter
 import com.ppm.selat.core.ui.pick_car.ListCarManufacturerToPickAdapter
 import com.ppm.selat.core.utils.*
@@ -120,7 +121,7 @@ class PickCarActivity : SelatActivity() {
             ListAvailableCarAdapter.OnItemClickCallback {
             override fun onItemClicked(data: Car) {
                 val intent = Intent(this@PickCarActivity, DetailCarActivity::class.java)
-                intent.putExtra("CAR_DATA", data)
+                intent.putExtra("CAR_DATA", data.toNavigationData())
                 startActivity(intent)
             }
 

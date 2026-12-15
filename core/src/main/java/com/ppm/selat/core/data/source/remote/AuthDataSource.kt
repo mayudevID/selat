@@ -13,15 +13,27 @@ import kotlinx.coroutines.tasks.await
 
 
 class AuthDataSource (private val firebaseAuth: FirebaseAuth){
+    private fun userMessage(errorCode: String): String = when {
+        errorCode.contains("INVALID_EMAIL", ignoreCase = true) -> "Format email tidak valid."
+        errorCode.contains("EMAIL_ALREADY_IN_USE", ignoreCase = true) -> "Email sudah terdaftar."
+        errorCode.contains("WEAK_PASSWORD", ignoreCase = true) -> "Password belum memenuhi persyaratan."
+        errorCode.contains("WRONG_PASSWORD", ignoreCase = true) ||
+            errorCode.contains("USER_NOT_FOUND", ignoreCase = true) ||
+            errorCode.contains("INVALID_CREDENTIAL", ignoreCase = true) -> "Email atau password tidak sesuai."
+        errorCode.contains("TOO_MANY_REQUESTS", ignoreCase = true) -> "Terlalu banyak percobaan. Coba lagi nanti."
+        errorCode.contains("NETWORK_REQUEST_FAILED", ignoreCase = true) -> "Periksa koneksi internet Anda."
+        else -> "Autentikasi gagal. Silakan coba lagi."
+    }
+
     suspend fun loginToFirebase(email: String, password: String): Flow<FirebaseResponse<AuthResult>> {
         return flow {
             try {
                 val authResult = firebaseAuth.signInWithEmailAndPassword(email, password).await()
                 emit(FirebaseResponse.Success(authResult))
             } catch (e: FirebaseAuthException) {
-                emit(FirebaseResponse.Error(e.errorCode))
+                emit(FirebaseResponse.Error(userMessage(e.errorCode)))
             } catch (e: FirebaseException) {
-                emit(FirebaseResponse.Error(e.message.toString()))
+                emit(FirebaseResponse.Error("Autentikasi gagal. Silakan coba lagi."))
             }
         }
     }
@@ -32,9 +44,9 @@ class AuthDataSource (private val firebaseAuth: FirebaseAuth){
                 val authResult = firebaseAuth.createUserWithEmailAndPassword(email, password).await()
                 emit(FirebaseResponse.Success(authResult))
             } catch (e: FirebaseAuthException) {
-                emit(FirebaseResponse.Error(e.errorCode))
+                emit(FirebaseResponse.Error(userMessage(e.errorCode)))
             } catch (e: FirebaseException) {
-                emit(FirebaseResponse.Error(e.message.toString()))
+                emit(FirebaseResponse.Error("Autentikasi gagal. Silakan coba lagi."))
             }
         }
     }
@@ -45,9 +57,9 @@ class AuthDataSource (private val firebaseAuth: FirebaseAuth){
                 firebaseAuth.signOut()
                 emit(FirebaseResponse.Success(true))
             } catch (e: FirebaseAuthException){
-                emit(FirebaseResponse.Error(e.message.toString()))
+                emit(FirebaseResponse.Error("Autentikasi gagal. Silakan coba lagi."))
             } catch (e: FirebaseException) {
-                emit(FirebaseResponse.Error(e.message.toString()))
+                emit(FirebaseResponse.Error("Autentikasi gagal. Silakan coba lagi."))
             }
         }.flowOn(Dispatchers.IO)
     }
@@ -58,9 +70,9 @@ class AuthDataSource (private val firebaseAuth: FirebaseAuth){
                 firebaseAuth.sendPasswordResetEmail(email).await()
                 emit(FirebaseResponse.Success(true))
             } catch (e: FirebaseAuthException) {
-                emit(FirebaseResponse.Error(e.errorCode))
+                emit(FirebaseResponse.Error(userMessage(e.errorCode)))
             } catch (e: FirebaseException) {
-                emit(FirebaseResponse.Error(e.message.toString()))
+                emit(FirebaseResponse.Error("Autentikasi gagal. Silakan coba lagi."))
             }
         }
     }
@@ -73,9 +85,9 @@ class AuthDataSource (private val firebaseAuth: FirebaseAuth){
                 firebaseAuth.currentUser?.updateEmail(email)?.await()
                 emit(FirebaseResponse.Success(true))
             } catch (e: FirebaseAuthException) {
-                emit(FirebaseResponse.Error(e.errorCode))
+                emit(FirebaseResponse.Error(userMessage(e.errorCode)))
             } catch (e: FirebaseException) {
-                emit(FirebaseResponse.Error(e.message.toString()))
+                emit(FirebaseResponse.Error("Autentikasi gagal. Silakan coba lagi."))
             }
         }
     }

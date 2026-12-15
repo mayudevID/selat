@@ -1,5 +1,6 @@
 package com.ppm.selat.core.data
 
+import com.ppm.selat.core.domain.result.Resource
 import com.ppm.selat.core.data.source.remote.RegionDataSource
 import com.ppm.selat.core.data.source.remote.network.ApiResponse
 import com.ppm.selat.core.data.source.remote.network.ApiService

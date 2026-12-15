@@ -3,6 +3,7 @@ package com.ppm.selat.core.di
 import android.content.Context
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreSettings
 import com.google.firebase.storage.FirebaseStorage
 import com.ppm.selat.core.data.AuthRepository
 import com.ppm.selat.core.data.CarRepository
@@ -30,7 +31,13 @@ val databaseModule = module {
 
 val networkModule = module {
     single { FirebaseAuth.getInstance() }
-    single { FirebaseFirestore.getInstance() }
+    single {
+        FirebaseFirestore.getInstance().also { firestore ->
+            firestore.firestoreSettings = FirebaseFirestoreSettings.Builder()
+                .setPersistenceEnabled(false)
+                .build()
+        }
+    }
     single { FirebaseStorage.getInstance() }
     single {
         OkHttpClient.Builder()

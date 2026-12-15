@@ -17,7 +17,7 @@ class CarFirestoreDataSource(firestore: FirebaseFirestore) {
                 val response = carDb.get().await()
                 emit(FirebaseResponse.Success(response))
             } catch (e: FirebaseFirestoreException) {
-                emit(FirebaseResponse.Error(e.message.toString()))
+                emit(FirebaseResponse.Error("Data kendaraan tidak dapat dimuat."))
             }
         }
     }
@@ -35,7 +35,7 @@ class CarFirestoreDataSource(firestore: FirebaseFirestore) {
                 val result = query.get().await()
                 emit(FirebaseResponse.Success(result))
             } catch (e: FirebaseFirestoreException) {
-                emit(FirebaseResponse.Error(e.message.toString()))
+                emit(FirebaseResponse.Error("Data kendaraan tidak dapat dimuat."))
             }
         }
     }
@@ -47,7 +47,7 @@ class CarFirestoreDataSource(firestore: FirebaseFirestore) {
                     carDb.orderBy("brand").startAt(carName).endAt(carName + "\uf8ff").get().await()
                 emit(FirebaseResponse.Success(response))
             } catch (e: FirebaseFirestoreException) {
-                emit(FirebaseResponse.Error(e.message.toString()))
+                emit(FirebaseResponse.Error("Data kendaraan tidak dapat dimuat."))
             }
         }
     }
@@ -58,7 +58,7 @@ class CarFirestoreDataSource(firestore: FirebaseFirestore) {
                 val response = carDb.document(id).get().await()
                 emit(FirebaseResponse.Success(response))
             } catch (e: FirebaseFirestoreException) {
-                emit(FirebaseResponse.Error(e.message.toString()))
+                emit(FirebaseResponse.Error("Data kendaraan tidak dapat dimuat."))
             }
         }
     }

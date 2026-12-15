@@ -34,8 +34,10 @@ import com.bumptech.glide.load.engine.DiskCacheStrategy
 import com.chaos.view.PinView
 import com.google.android.material.snackbar.Snackbar
 import com.ppm.selat.R
-import com.ppm.selat.core.data.Resource
+import com.ppm.selat.core.domain.result.Resource
 import com.ppm.selat.core.domain.model.Car
+import com.ppm.selat.navigation.requireCarData
+import com.ppm.selat.navigation.toNavigationData
 import com.ppm.selat.core.domain.model.DataTypePay
 import com.ppm.selat.core.ui.payment.ListCardAdapter
 import com.ppm.selat.core.ui.payment.ListEWalletAdapter
@@ -75,11 +77,7 @@ class PaymentActivity : SelatActivity() {
 
         supportActionBar?.hide()
 
-        carData = if (Build.VERSION.SDK_INT >= 33) {
-            intent.getParcelableExtra("CAR_DATA", Car::class.java)!!
-        } else {
-            intent.getParcelableExtra("CAR_DATA")!!
-        }
+        carData = intent.requireCarData()
 
         paymentViewModel.carDataBuy = carData
 
@@ -385,7 +383,7 @@ class PaymentActivity : SelatActivity() {
                             loadDialog.dismiss()
                             val intent =
                                 Intent(this@PaymentActivity, FinishPaymentActivity::class.java)
-                            intent.putExtra("ORDER_DATA", result.data)
+                            intent.putExtra("ORDER_DATA", result.data?.toNavigationData())
                             intent.putExtra("NAME_PROFILE", nameProfile)
                             startActivity(intent)
                         }

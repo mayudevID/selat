@@ -19,6 +19,8 @@ import com.google.android.gms.maps.model.LatLng
 import com.google.android.gms.maps.model.MarkerOptions
 import com.ppm.selat.R
 import com.ppm.selat.core.domain.model.Car
+import com.ppm.selat.navigation.requireCarData
+import com.ppm.selat.navigation.toNavigationData
 import com.ppm.selat.databinding.ActivityLocationCarBinding
 
 class LocationCarActivity : SelatActivity(), OnMapReadyCallback {
@@ -32,12 +34,7 @@ class LocationCarActivity : SelatActivity(), OnMapReadyCallback {
         binding = ActivityLocationCarBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        carData = if (Build.VERSION.SDK_INT >= 33) {
-            intent.getParcelableExtra("CAR_DATA", Car::class.java)!!
-        } else {
-            @Suppress("DEPRECATION")
-            intent.getParcelableExtra("CAR_DATA")!!
-        }
+        carData = intent.requireCarData()
 
         supportActionBar?.hide()
 

@@ -1,98 +1,88 @@
 package com.ppm.selat.core.data.source.local
 
 import android.content.SharedPreferences
-import com.ppm.selat.core.data.Resource
 import com.ppm.selat.core.domain.model.UserData
+import com.ppm.selat.core.domain.result.Resource
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.*
 import kotlinx.serialization.json.Json
-import javax.inject.Inject
-import javax.inject.Singleton
-import kotlin.Exception
+import kotlinx.serialization.Serializable
 
 class UserLocalDataSource(private val sharedPreferences: SharedPreferences) {
 
     companion object {
         private const val DATA_USER = "DATA_USER"
-        private const val PASSWD = "PASSWD"
     }
 
-    private val userData = UserData(
-        id = "NULL",
-        name = "NULL",
-        email = "NULL",
-        photoUrl = "NULL",
-        phone = "String",
-        placeDateOfBirth = "NULL",
-        address = "NULL",
-        job = "NULL"
-    )
-
-    private val userDataStream = MutableStateFlow(userData)
+    private val userDataStream = MutableStateFlow(UserData())
 
     init {
+        // Remove the legacy plaintext password preference; no active feature reads it.
+        sharedPreferences.edit().remove("PASSWD").apply()
         val data = sharedPreferences.getString(DATA_USER, null)
         if (data != null) {
-            userDataStream.value = Json.decodeFromString(UserData.serializer(), data)
-        } else {
-            userDataStream.value = userData
+            runCatching { Json.decodeFromString<UserDataStorage>(data).toDomain() }
+                .getOrNull()?.let { userDataStream.value = it }
         }
     }
 
-    fun getDataStream(): MutableStateFlow<UserData> = userDataStream
+    fun getDataStream(): StateFlow<UserData> = userDataStream.asStateFlow()
 
     fun getSingleUserData(): UserData {
         return userDataStream.value
-    }
-
-    suspend fun getPassword(): Flow<Resource<String>> {
-        return flow {
-            try {
-                val passwd = sharedPreferences.getString(PASSWD, null)!!
-                emit(Resource.Success(passwd))
-            } catch (e: Exception) {
-                emit(Resource.Error(e.message.toString()))
-            }
-        }.flowOn(Dispatchers.IO)
-    }
-
-    suspend fun savePassword(string: String) : Flow<Resource<Boolean>> {
-        return flow {
-            try {
-                val editor = sharedPreferences.edit()
-                editor.putString(PASSWD, string)
-                editor.apply()
-                emit(Resource.Success(true))
-            } catch (e: Exception) {
-                emit(Resource.Error(e.message.toString()))
-            }
-        }.flowOn(Dispatchers.IO)
     }
 
     suspend fun saveUserData(newUserData: UserData): Flow<Resource<Boolean>> {
         return flow {
             try {
                 val editor = sharedPreferences.edit()
-                editor.putString(DATA_USER, Json.encodeToString(UserData.serializer(), newUserData))
+                editor.putString(DATA_USER, Json.encodeToString(UserDataStorage.from(newUserData)))
                 editor.apply()
                 userDataStream.value = newUserData
                 emit(Resource.Success(true))
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                emit(Resource.Error(e.message.toString()))
+                emit(Resource.Error("Data pengguna tidak dapat disimpan."))
             }
         }.flowOn(Dispatchers.IO)
     }
 
     suspend fun removeUserData(): Flow<Resource<Boolean>> {
         return flow {
+            userDataStream.value = UserData()
             try {
                 val editor = sharedPreferences.edit()
-                editor.clear()
+                editor.remove(DATA_USER)
                 editor.apply()
                 emit(Resource.Success(true))
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                emit(Resource.Error(e.message.toString()))
+                emit(Resource.Error("Data pengguna tidak dapat dihapus."))
             }
         }.flowOn(Dispatchers.IO)
+    }
+
+    @Serializable
+    private data class UserDataStorage(
+        val id: String? = null,
+        val name: String? = null,
+        val placeDateOfBirth: String? = null,
+        val email: String? = null,
+        val job: String? = null,
+        val address: String? = null,
+        val photoUrl: String? = null,
+        val phone: String? = null,
+    ) {
+        fun toDomain() = UserData(id, name, placeDateOfBirth, email, job, address, photoUrl, phone)
+
+        companion object {
+            fun from(user: UserData) = UserDataStorage(
+                user.id, user.name, user.placeDateOfBirth, user.email,
+                user.job, user.address, user.photoUrl, user.phone
+            )
+        }
     }
 }

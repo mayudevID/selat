@@ -19,7 +19,7 @@ import androidx.lifecycle.lifecycleScope
 import com.chaos.view.PinView
 import com.google.android.material.snackbar.Snackbar
 import com.ppm.selat.R
-import com.ppm.selat.core.data.Resource
+import com.ppm.selat.core.domain.result.Resource
 import com.ppm.selat.core.utils.AESEncryption
 import com.ppm.selat.core.utils.dismissKeyboard
 import com.ppm.selat.core.utils.emailPattern

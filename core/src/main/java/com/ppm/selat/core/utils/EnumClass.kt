@@ -1,30 +1,9 @@
 package com.ppm.selat.core.utils
 
 import android.content.Intent
-
-enum class Manufacturer {
-    ALL,
-    TOYOTA,
-    HYUNDAI,
-    SUZUKI,
-    NISSAN,
-    HONDA,
-}
-
-enum class TypeCar {
-    ALL,
-    SEDAN,
-    SUV,
-}
-
-enum class TypeDataEdit {
-    NAME,
-    PDOB,
-    EMAIL,
-    PHONE,
-    JOB,
-    ADDRESS,
-}
+typealias Manufacturer = com.ppm.selat.core.domain.model.Manufacturer
+typealias TypeCar = com.ppm.selat.core.domain.model.TypeCar
+typealias TypeDataEdit = com.ppm.selat.core.domain.model.TypeDataEdit
 
 inline fun <reified T : Enum<T>> Intent.putExtra(victim: T): Intent =
     putExtra(T::class.java.name, victim.ordinal)

@@ -1,7 +1,6 @@
 package com.ppm.selat.core.domain.usecase
 
-import com.ppm.selat.core.data.RegionRepository
-import com.ppm.selat.core.data.Resource
+import com.ppm.selat.core.domain.result.Resource
 import com.ppm.selat.core.domain.model.District
 import com.ppm.selat.core.domain.model.Province
 import com.ppm.selat.core.domain.model.Regency

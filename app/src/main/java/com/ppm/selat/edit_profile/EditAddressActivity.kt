@@ -10,7 +10,7 @@ import android.widget.BaseAdapter
 import android.widget.Toast
 import androidx.core.widget.doOnTextChanged
 import androidx.lifecycle.lifecycleScope
-import com.ppm.selat.core.data.Resource
+import com.ppm.selat.core.domain.result.Resource
 import com.ppm.selat.core.domain.model.District
 import com.ppm.selat.core.domain.model.Province
 import com.ppm.selat.core.domain.model.Regency

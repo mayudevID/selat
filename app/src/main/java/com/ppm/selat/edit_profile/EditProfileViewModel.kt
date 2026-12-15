@@ -3,7 +3,7 @@ package com.ppm.selat.edit_profile
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.asLiveData
-import com.ppm.selat.core.data.Resource
+import com.ppm.selat.core.domain.result.Resource
 import com.ppm.selat.core.domain.model.*
 import com.ppm.selat.core.domain.usecase.AuthUseCase
 import com.ppm.selat.core.domain.usecase.RegionUseCase

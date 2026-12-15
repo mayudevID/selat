@@ -13,7 +13,7 @@ import androidx.core.content.res.ResourcesCompat
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.snackbar.Snackbar
 import com.ppm.selat.R
-import com.ppm.selat.core.data.Resource
+import com.ppm.selat.core.domain.result.Resource
 import com.ppm.selat.databinding.ActivityChangePasswordBinding
 import com.ppm.selat.widget.onSnackError
 import kotlinx.coroutines.flow.collectLatest

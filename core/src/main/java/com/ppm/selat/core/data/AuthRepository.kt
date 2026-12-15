@@ -1,5 +1,6 @@
 package com.ppm.selat.core.data
 
+import com.ppm.selat.core.domain.result.Resource
 import android.content.ContentResolver
 import android.content.res.Resources
 import android.net.Uri
@@ -26,7 +27,7 @@ class AuthRepository(
     private val resources: Resources,
 ) : IAuthRepository {
 
-    override fun loginToFirebase(loginData: LoginData): Flow<Resource<Boolean>> {
+    override fun signIn(loginData: LoginData): Flow<Resource<Boolean>> {
         return flow {
             emit(Resource.Loading())
             val result = authDataSource.loginToFirebase(loginData.email, loginData.password)
@@ -75,12 +76,12 @@ class AuthRepository(
                 is FirebaseResponse.Error -> {
                     emit(Resource.Error(firebaseResponse.errorMessage))
                 }
-                is FirebaseResponse.Empty -> {}
+                is FirebaseResponse.Empty -> emit(Resource.Error("Operasi tidak menghasilkan respons"))
             }
         }
     }
 
-    override fun registerToFirebase(registerData: RegisterData): Flow<Resource<Boolean>> {
+    override fun signUp(registerData: RegisterData): Flow<Resource<Boolean>> {
         return flow {
             emit(Resource.Loading())
             val result =
@@ -99,7 +100,7 @@ class AuthRepository(
                     )
                     // Firebase Upload to Storage FIRESTORE DATA STORE
                     val uploadProfilePicture = storageDataSource.uploadProfilePicture(
-                        targetPath, firebaseResponse.data.user!!.uid
+                        targetPath.toString(), firebaseResponse.data.user!!.uid
                     )
                     when (val resultUpload = uploadProfilePicture.first()) {
                         is FirebaseResponse.Success -> {
@@ -128,13 +129,13 @@ class AuthRepository(
                                 is FirebaseResponse.Error -> {
                                     emit(Resource.Error(saveResult.errorMessage))
                                 }
-                                is FirebaseResponse.Empty -> {}
+                                is FirebaseResponse.Empty -> emit(Resource.Error("Operasi tidak menghasilkan respons"))
                             }
                         }
                         is FirebaseResponse.Error -> {
                             emit(Resource.Error(resultUpload.errorMessage))
                         }
-                        is FirebaseResponse.Empty -> {}
+                        is FirebaseResponse.Empty -> emit(Resource.Error("Operasi tidak menghasilkan respons"))
                     }
                 }
                 is FirebaseResponse.Error -> {
@@ -147,30 +148,19 @@ class AuthRepository(
         }
     }
 
-    override fun logoutFromFirebase(): Flow<Resource<Boolean>> {
+    override fun signOut(): Flow<Resource<Boolean>> {
         return flow {
             emit(Resource.Loading())
-            val clearData = userLocalDataSource.removeUserData()
-            when (val result = clearData.first()) {
-                is Resource.Success -> {
-                    emit(Resource.Loading())
-                    val resultLogout = authDataSource.logoutFromFirebase()
-                    when (val resultD = resultLogout.first()) {
-                        is FirebaseResponse.Success -> {
-                            emit(Resource.Success(true))
-                        }
-                        is FirebaseResponse.Error -> {
-                            emit(Resource.Error(resultD.errorMessage))
-                        }
-                        is FirebaseResponse.Empty -> {}
+            when (val result = authDataSource.logoutFromFirebase().first()) {
+                is FirebaseResponse.Success -> {
+                    when (val cacheResult = userLocalDataSource.removeUserData().first()) {
+                        is Resource.Success -> emit(Resource.Success(true))
+                        is Resource.Error -> emit(Resource.Error(cacheResult.message ?: "Gagal menghapus data pengguna"))
+                        is Resource.Loading -> emit(Resource.Error("Gagal menghapus data pengguna"))
                     }
                 }
-                is Resource.Error -> {
-                    emit(Resource.Error(result.message.toString()))
-                }
-                is Resource.Loading -> {
-                    emit(Resource.Loading())
-                }
+                is FirebaseResponse.Error -> emit(Resource.Error(result.errorMessage))
+                is FirebaseResponse.Empty -> emit(Resource.Error("Sesi pengguna tidak tersedia"))
             }
         }
     }
@@ -221,69 +211,34 @@ class AuthRepository(
                 is FirebaseResponse.Error -> {
                     emit(Resource.Error(result.errorMessage))
                 }
-                is FirebaseResponse.Empty -> {}
+                is FirebaseResponse.Empty -> emit(Resource.Error("Operasi tidak menghasilkan respons"))
             }
         }
     }
 
-    override fun updatePhoto(photo: Uri): Flow<Resource<String>> {
-        return flow {
-            emit(Resource.Loading())
-            val uid = authDataSource.getUidUser()
-            val userDataTemp = userLocalDataSource.getSingleUserData()
-            val deletePhoto = storageDataSource.deleteProfilePicture(userDataTemp.photoUrl!!, uid)
-            when (val resultDelete = deletePhoto.first()) {
-                is FirebaseResponse.Success -> {
-                    emit(Resource.Loading())
-                    val uploadStorage = storageDataSource.uploadProfilePicture(photo, uid)
-                    when (val resultUpload = uploadStorage.first()) {
-                        is FirebaseResponse.Success -> {
-                            emit(Resource.Loading())
-                            val dataRes =
-                                userFirestoreDataSource.updatePhoto(resultUpload.data, uid)
-                            when (val result = dataRes.first()) {
-                                is FirebaseResponse.Success -> {
-                                    emit(Resource.Loading())
-                                    val oldUserData = userLocalDataSource.getSingleUserData()
-                                    val newUserData = UserData(
-                                        id = oldUserData.id,
-                                        name = oldUserData.name,
-                                        email = oldUserData.email,
-                                        photoUrl = resultUpload.data,
-                                        phone = oldUserData.phone,
-                                        placeDateOfBirth = oldUserData.placeDateOfBirth,
-                                        address = oldUserData.placeDateOfBirth,
-                                        job = oldUserData.job
-                                    )
-                                    val saveLocal = userLocalDataSource.saveUserData(newUserData)
-                                    when (val resultSaveLocal = saveLocal.first()) {
-                                        is Resource.Success -> {
-                                            emit(Resource.Success("true"))
-                                        }
-                                        is Resource.Error -> {
-                                            emit(Resource.Error(resultSaveLocal.message.toString()))
-                                        }
-                                        is Resource.Loading -> {}
-                                    }
-                                }
-                                is FirebaseResponse.Error -> {
-                                    emit(Resource.Error(result.errorMessage))
-                                }
-                                is FirebaseResponse.Empty -> {
-                                }
-                            }
+    override fun updatePhoto(photoUri: String): Flow<Resource<String>> = flow {
+        emit(Resource.Loading())
+        val uid = authDataSource.getUidUser()
+        val uploaded = storageDataSource.uploadProfilePicture(photoUri, uid).first()
+        when (uploaded) {
+            is FirebaseResponse.Success -> {
+                when (val updated = userFirestoreDataSource.updatePhoto(uploaded.data, uid).first()) {
+                    is FirebaseResponse.Success -> {
+                        val saved = userLocalDataSource.saveUserData(
+                            userLocalDataSource.getSingleUserData().copy(photoUrl = uploaded.data)
+                        ).first()
+                        when (saved) {
+                            is Resource.Success -> emit(Resource.Success(uploaded.data))
+                            is Resource.Error -> emit(Resource.Error(saved.message ?: "Gagal memperbarui profil"))
+                            is Resource.Loading -> emit(Resource.Error("Gagal memperbarui profil"))
                         }
-                        is FirebaseResponse.Error -> {
-                            emit(Resource.Error(resultUpload.errorMessage))
-                        }
-                        is FirebaseResponse.Empty -> {}
                     }
+                    is FirebaseResponse.Error -> emit(Resource.Error(updated.errorMessage))
+                    is FirebaseResponse.Empty -> emit(Resource.Error("Data profil tidak ditemukan"))
                 }
-                is FirebaseResponse.Error -> {
-                    emit(Resource.Error(resultDelete.errorMessage))
-                }
-                is FirebaseResponse.Empty -> {}
             }
+            is FirebaseResponse.Error -> emit(Resource.Error(uploaded.errorMessage))
+            is FirebaseResponse.Empty -> emit(Resource.Error("Foto profil tidak dapat diunggah"))
         }
     }
 
@@ -316,25 +271,7 @@ class AuthRepository(
                 is FirebaseResponse.Error -> {
                     emit(Resource.Error(resetResult.errorMessage))
                 }
-                is FirebaseResponse.Empty -> {}
-            }
-        }
-    }
-
-    override fun getPassword(): Flow<Resource<String>> {
-        return flow {
-            emit(Resource.Loading())
-            val getData = userLocalDataSource.getPassword()
-            when (val result = getData.first()) {
-                is Resource.Success -> {
-                    emit(Resource.Success(result.data!!))
-                }
-                is Resource.Error -> {
-                    emit(Resource.Error(result.message.toString()))
-                }
-                is Resource.Loading -> {
-
-                }
+                is FirebaseResponse.Empty -> emit(Resource.Error("Operasi tidak menghasilkan respons"))
             }
         }
     }
@@ -350,7 +287,7 @@ class AuthRepository(
                 is FirebaseResponse.Error -> {
                     emit(Resource.Error(result.errorMessage))
                 }
-                is FirebaseResponse.Empty -> {}
+                is FirebaseResponse.Empty -> emit(Resource.Error("Operasi tidak menghasilkan respons"))
             }
         }
     }
@@ -366,7 +303,7 @@ class AuthRepository(
                 is FirebaseResponse.Error -> {
                     emit(Resource.Error(result.errorMessage))
                 }
-                is FirebaseResponse.Empty -> {}
+                is FirebaseResponse.Empty -> emit(Resource.Error("Operasi tidak menghasilkan respons"))
             }
         }
     }
@@ -388,14 +325,12 @@ class AuthRepository(
                 is FirebaseResponse.Error -> {
                     emit(Resource.Error(result.errorMessage))
                 }
-                is FirebaseResponse.Empty -> {}
+                is FirebaseResponse.Empty -> emit(Resource.Error("Operasi tidak menghasilkan respons"))
             }
         }
     }
 
-    override fun disablePersistence() = userFirestoreDataSource.disablePersistence()
+    override fun observeUser() = userLocalDataSource.getDataStream()
 
-    override fun getUserStream() = userLocalDataSource.getDataStream()
-
-    override fun isUserSigned() = authDataSource.isUserSigned()
+    override fun observeAuthentication() = authDataSource.isUserSigned()
 }

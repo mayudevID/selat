@@ -5,6 +5,5 @@ import androidx.lifecycle.asLiveData
 import com.ppm.selat.core.domain.usecase.AuthUseCase
 
 class SplashViewModel(private val authUseCase: AuthUseCase) : ViewModel() {
-    fun disablePersistence() = authUseCase.disablePersistence()
-    val isUserSigned = authUseCase.isUserSigned().asLiveData()
+    val isUserSigned = authUseCase.observeAuthentication().asLiveData()
 }

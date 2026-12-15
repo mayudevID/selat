@@ -14,7 +14,7 @@ class RegisterViewModel(private val authUseCase: AuthUseCase) : ViewModel() {
     val cPasswordFlow = MutableStateFlow("")
     val PIN = MutableStateFlow("")
 
-    fun registerAccount() = authUseCase.registerToFirebase(
+    fun registerAccount() = authUseCase.signUp(
         RegisterData(
             name = nameFlow.value,
             email = emailFlow.value,
@@ -24,5 +24,5 @@ class RegisterViewModel(private val authUseCase: AuthUseCase) : ViewModel() {
     ).asLiveData()
 
 
-    fun logoutForLogin() = authUseCase.logoutFromFirebase().asLiveData()
+    fun logoutForLogin() = authUseCase.signOut().asLiveData()
 }

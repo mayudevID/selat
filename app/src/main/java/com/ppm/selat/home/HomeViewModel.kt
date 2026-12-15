@@ -8,6 +8,6 @@ import com.ppm.selat.core.domain.usecase.CarUseCase
 class HomeViewModel(private val authUseCase: AuthUseCase, private val carUseCase: CarUseCase) :
     ViewModel() {
 
-    val userDataStream = authUseCase.getUserStream().asLiveData()
+    val userDataStream = authUseCase.observeUser().asLiveData()
     fun getAllCars() = carUseCase.getAllCars().asLiveData()
 }

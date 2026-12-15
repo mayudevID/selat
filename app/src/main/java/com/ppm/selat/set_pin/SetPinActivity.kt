@@ -16,7 +16,7 @@ import android.widget.Toast
 import androidx.core.widget.doOnTextChanged
 import com.chaos.view.PinView
 import com.ppm.selat.R
-import com.ppm.selat.core.data.Resource
+import com.ppm.selat.core.domain.result.Resource
 import com.ppm.selat.core.utils.AESEncryption
 import com.ppm.selat.core.utils.dismissKeyboard
 import com.ppm.selat.databinding.ActivitySetPinBinding

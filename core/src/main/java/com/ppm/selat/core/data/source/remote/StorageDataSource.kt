@@ -11,16 +11,16 @@ import kotlinx.coroutines.tasks.await
 class StorageDataSource (
     private val firebaseStorage: FirebaseStorage,
 ) {
-    suspend fun uploadProfilePicture(filePath: Uri, uid: String): Flow<FirebaseResponse<String>> {
+    suspend fun uploadProfilePicture(photoUri: String, uid: String): Flow<FirebaseResponse<String>> {
         return flow {
             try {
                 val storageRef = firebaseStorage.reference
                 val profilePictRef = storageRef.child("profilePicture/$uid.png")
-                val uploadTask = profilePictRef.putFile(filePath).await()
+                val uploadTask = profilePictRef.putFile(Uri.parse(photoUri)).await()
                 val downloadUrl = uploadTask.storage.downloadUrl.await()
                 emit(FirebaseResponse.Success(downloadUrl.toString()))
             } catch (e: StorageException) {
-                emit(FirebaseResponse.Error(e.message.toString()))
+                emit(FirebaseResponse.Error("Penyimpanan foto profil gagal."))
             }
         }
     }
@@ -31,7 +31,7 @@ class StorageDataSource (
                 firebaseStorage.reference.storage.getReferenceFromUrl(photoUrl).delete().await();
                 emit(FirebaseResponse.Success(true))
             } catch (e: StorageException) {
-                emit(FirebaseResponse.Error(e.message.toString()))
+                emit(FirebaseResponse.Error("Penyimpanan foto profil gagal."))
             }
         }
     }
