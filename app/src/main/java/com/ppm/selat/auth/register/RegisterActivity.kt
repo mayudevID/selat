@@ -1,15 +1,15 @@
 package com.ppm.selat.auth.register
 
+import com.ppm.selat.SelatActivity
+
 import android.app.AlertDialog
 import android.content.Context
 import android.graphics.Color
-import androidx.appcompat.app.AppCompatActivity
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.text.method.HideReturnsTransformationMethod
 import android.text.method.PasswordTransformationMethod
-import android.util.Log
 import android.view.WindowManager
 import android.view.inputmethod.InputMethodManager
 import android.widget.TextView
@@ -30,7 +30,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import org.koin.androidx.viewmodel.ext.android.viewModel
 
-class RegisterActivity : AppCompatActivity() {
+class RegisterActivity : SelatActivity() {
 
     private val registerViewModel: RegisterViewModel by viewModel()
 
@@ -197,7 +197,6 @@ class RegisterActivity : AppCompatActivity() {
                     is Resource.Loading<*> -> {
                     }
                     is Resource.Success<*> -> {
-                        Log.d("RegisterActivity", "Success")
                         registerViewModel.logoutForLogin().observe(this) {
                                 resultD ->
                             if (resultD != null) {
@@ -217,7 +216,6 @@ class RegisterActivity : AppCompatActivity() {
                     }
                     is Resource.Error<*> -> {
                         dialogLoading.dismiss()
-                        Log.d("RegisterActivity", result.message.toString())
                         onSnackError(result.message.toString(), binding.root, applicationContext)
                     }
                 }
@@ -274,10 +272,8 @@ class RegisterActivity : AppCompatActivity() {
                 okButton.isClickable = true
                 if (step == 0) {
                     PIN_FIRST = AESEncryption.encrypt(text.toString().trim())
-                    Log.d("ReqisterActivity", PIN_FIRST!!)
                 } else {
                     PIN_SECOND = AESEncryption.encrypt(text.toString().trim())
-                    Log.d("ReqisterActivity", PIN_SECOND!!)
                 }
             }
         }

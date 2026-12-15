@@ -1,11 +1,11 @@
 package com.ppm.selat.pick_car
 
+import com.ppm.selat.SelatActivity
+
 import android.content.Intent
 import android.os.Bundle
-import android.util.Log
 import android.view.View
 import android.widget.AdapterView
-import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.ppm.selat.R
 import com.ppm.selat.core.data.Resource
@@ -20,7 +20,7 @@ import org.koin.androidx.viewmodel.ext.android.viewModel
 import kotlin.properties.Delegates
 
 
-class PickCarActivity : AppCompatActivity() {
+class PickCarActivity : SelatActivity() {
 
     private val pickCarViewModel: PickCarViewModel by viewModel()
     private lateinit var binding: ActivityPickCarBinding
@@ -41,7 +41,6 @@ class PickCarActivity : AppCompatActivity() {
         manufacturer = intent.getEnumExtra<Manufacturer>()
 
         binding.typeCarRecent.text = convertTypeCarToString(typeCar!!)
-        Log.d("PickCarActivity", binding.typeCarRecent.text.toString())
 
         setAppBarTitle()
         setUpInitialAdapter()
@@ -172,7 +171,6 @@ class PickCarActivity : AppCompatActivity() {
                             binding.nsvDataMissing.visibility = View.GONE
                             binding.nsvDataLoad.visibility = View.GONE
                             binding.nsvDataLoading.visibility = View.VISIBLE
-                            Log.d("PickCarActivity", "Loading")
                         }
                         is Resource.Success -> {
                             carDataList.clear()
@@ -188,10 +186,8 @@ class PickCarActivity : AppCompatActivity() {
                                 binding.nsvDataLoading.visibility = View.GONE
                                 binding.nsvDataLoad.visibility = View.VISIBLE
                             }
-                            Log.d("PickCarActivity", "Success: ${result.data!!.size}")
                         }
                         is Resource.Error -> {
-                            Log.e("PickCarActivity", result.message.toString())
                         }
                     }
                 }

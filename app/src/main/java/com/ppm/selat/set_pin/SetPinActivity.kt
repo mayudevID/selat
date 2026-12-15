@@ -1,5 +1,7 @@
 package com.ppm.selat.set_pin
 
+import com.ppm.selat.SelatActivity
+
 import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
@@ -7,12 +9,10 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.util.Log
 import android.view.WindowManager
 import android.view.inputmethod.InputMethodManager
 import android.widget.TextView
 import android.widget.Toast
-import androidx.appcompat.app.AppCompatActivity
 import androidx.core.widget.doOnTextChanged
 import com.chaos.view.PinView
 import com.ppm.selat.R
@@ -25,7 +25,7 @@ import com.ppm.selat.widget.onSnackError
 import org.koin.androidx.viewmodel.ext.android.viewModel
 import java.net.URLEncoder
 
-class SetPinActivity : AppCompatActivity() {
+class SetPinActivity : SelatActivity() {
 
     private lateinit var binding: ActivitySetPinBinding
     private val setPinViewModel: SetPinViewModel by viewModel()
@@ -176,10 +176,8 @@ class SetPinActivity : AppCompatActivity() {
                 okButton.isClickable = true
                 if (step == 0) {
                     PIN_FIRST = AESEncryption.encrypt(text.toString().trim())
-                    Log.d("ReqisterActivity", PIN_FIRST!!)
                 } else {
                     PIN_SECOND = AESEncryption.encrypt(text.toString().trim())
-                    Log.d("ReqisterActivity", PIN_SECOND!!)
                 }
             }
         }

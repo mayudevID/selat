@@ -1,5 +1,7 @@
 package com.ppm.selat.payment_method
 
+import com.ppm.selat.SelatActivity
+
 import android.app.AlertDialog
 import android.os.Bundle
 import android.text.InputFilter
@@ -9,7 +11,6 @@ import android.view.WindowManager
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.TextView
-import androidx.appcompat.app.AppCompatActivity
 import androidx.core.widget.doAfterTextChanged
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.ppm.selat.R
@@ -23,7 +24,7 @@ import com.ppm.selat.startLoadingDialog
 import com.ppm.selat.widget.onSnackError
 import org.koin.androidx.viewmodel.ext.android.viewModel
 
-class PaymentMethodActivity : AppCompatActivity() {
+class PaymentMethodActivity : SelatActivity() {
 
     private val paymentMethodViewModel: PaymentMethodViewModel by viewModel()
     private lateinit var listPaymentMethodAdapter: ListPaymentMethodAdapter

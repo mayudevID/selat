@@ -1,12 +1,10 @@
 package com.ppm.selat.core.utils
 
 import android.icu.number.IntegerWidth
-import android.util.Log
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.GeoPoint
 import com.ppm.selat.core.data.source.remote.response.*
 import com.ppm.selat.core.domain.model.*
-import com.squareup.okhttp.Response
 
 fun documentSnapshotToCar(data: DocumentSnapshot): Car {
     return Car(
@@ -57,7 +55,6 @@ fun convertGeoPointToListDouble(geoPoint: GeoPoint) : List<Double> {
 }
 
 fun convertToListOrderData(doc: DocumentSnapshot) : List<OrderData> {
-    Log.d("TransactionActivity", doc.toString())
     if (doc.exists()) {
         val mapOfOrder = doc.data as Map<*, *>
         val listOrderData = ArrayList<OrderData>()

@@ -1,5 +1,7 @@
 package com.ppm.selat.payment
 
+import com.ppm.selat.SelatActivity
+
 import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
@@ -19,7 +21,6 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
-import androidx.appcompat.app.AppCompatActivity
 import androidx.cardview.widget.CardView
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.content.res.ResourcesCompat
@@ -53,7 +54,7 @@ import java.text.DecimalFormatSymbols
 import org.koin.androidx.viewmodel.ext.android.viewModel
 
 
-class PaymentActivity : AppCompatActivity() {
+class PaymentActivity : SelatActivity() {
 
     private val paymentViewModel: PaymentViewModel by viewModel()
     private lateinit var binding: ActivityPaymentBinding

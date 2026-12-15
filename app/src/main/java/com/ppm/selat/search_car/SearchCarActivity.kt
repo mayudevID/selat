@@ -1,5 +1,7 @@
 package com.ppm.selat.search_car
 
+import com.ppm.selat.SelatActivity
+
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -8,7 +10,6 @@ import android.os.Looper
 import android.view.View
 import android.view.inputmethod.InputMethodManager
 import androidx.activity.OnBackPressedCallback
-import androidx.appcompat.app.AppCompatActivity
 import androidx.core.widget.doOnTextChanged
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -25,7 +26,7 @@ import org.koin.androidx.viewmodel.ext.android.viewModel
 import java.util.*
 import kotlin.collections.ArrayList
 
-class SearchCarActivity : AppCompatActivity() {
+class SearchCarActivity : SelatActivity() {
 
     private val searchCarViewModel: SearchCarViewModel by viewModel()
     private lateinit var binding: ActivitySearchCarBinding

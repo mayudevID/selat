@@ -48,6 +48,7 @@ class ListSedanAdapter(private var listSedan: ArrayList<Car>) : RecyclerView.Ada
 
     @SuppressLint("SetTextI18n")
     override fun onBindViewHolder(holder: ListSedanViewHolder, position: Int) {
+        val isFirstItem = position == 0
         val data = listSedan[position]
         holder.carName.text = data.carBrand
         holder.price.text = "${data.price/1000.0}K / hari)"
@@ -61,7 +62,7 @@ class ListSedanAdapter(private var listSedan: ArrayList<Car>) : RecyclerView.Ada
                 override fun onLoadFailed(
                     e: GlideException?,
                     model: Any?,
-                    target: Target<Drawable>?,
+                    target: Target<Drawable>,
                     isFirstResource: Boolean
                 ): Boolean {
                     holder.load.visibility = View.GONE
@@ -69,10 +70,10 @@ class ListSedanAdapter(private var listSedan: ArrayList<Car>) : RecyclerView.Ada
                 }
 
                 override fun onResourceReady(
-                    resource: Drawable?,
-                    model: Any?,
-                    target: Target<Drawable>?,
-                    dataSource: DataSource?,
+                    resource: Drawable,
+                    model: Any,
+                    target: Target<Drawable>,
+                    dataSource: DataSource,
                     isFirstResource: Boolean
                 ): Boolean {
                     holder.load.visibility = View.GONE
@@ -82,7 +83,7 @@ class ListSedanAdapter(private var listSedan: ArrayList<Car>) : RecyclerView.Ada
             })
             .into(holder.image)
         holder.itemView.margin(right = 38F)
-        if (position == 0) {
+        if (isFirstItem) {
             holder.itemView.margin(left = 36F)
         }
     }

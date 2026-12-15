@@ -28,9 +28,7 @@ object AESEncryption {
                 cipher.doFinal(strToEncrypt.toByteArray(Charsets.UTF_8)),
                 Base64.DEFAULT
             )
-        } catch (e: Exception) {
-            println("Error while encrypting: $e")
-        }
+        } catch (_: Exception) { }
         return null
     }
 
@@ -48,9 +46,7 @@ object AESEncryption {
             val cipher = Cipher.getInstance("AES/CBC/PKCS7Padding");
             cipher.init(Cipher.DECRYPT_MODE, secretKey, ivParameterSpec);
             return String(cipher.doFinal(Base64.decode(strToDecrypt, Base64.DEFAULT)))
-        } catch (e: Exception) {
-            println("Error while decrypting: $e");
-        }
+        } catch (_: Exception) { }
         return null
     }
 }

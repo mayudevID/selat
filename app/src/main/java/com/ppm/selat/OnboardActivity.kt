@@ -10,7 +10,6 @@ import android.os.Looper
 import android.view.Gravity
 import android.view.View
 import android.widget.TextView
-import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.res.ResourcesCompat
 import androidx.recyclerview.widget.RecyclerView
 import com.ppm.selat.auth.login.LoginActivity
@@ -20,7 +19,7 @@ import org.imaginativeworld.whynotimagecarousel.CarouselOnScrollListener
 import org.imaginativeworld.whynotimagecarousel.ImageCarousel
 import org.jetbrains.annotations.Nullable
 
-class OnboardActivity : AppCompatActivity() {
+class OnboardActivity : SelatActivity() {
 
     private lateinit var carousel: ImageCarousel
     private lateinit var binding: ActivityOnboardBinding

@@ -1,5 +1,7 @@
 package com.ppm.selat.detail_car
 
+import com.ppm.selat.SelatActivity
+
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.drawable.Drawable
@@ -9,7 +11,6 @@ import android.os.Handler
 import android.os.Looper
 import android.view.View
 import androidx.activity.OnBackPressedCallback
-import androidx.appcompat.app.AppCompatActivity
 import com.bumptech.glide.Glide
 import com.bumptech.glide.load.DataSource
 import com.bumptech.glide.load.engine.GlideException
@@ -25,7 +26,7 @@ import org.koin.androidx.viewmodel.ext.android.viewModel
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
 
-class DetailCarActivity : AppCompatActivity() {
+class DetailCarActivity : SelatActivity() {
 
     private val detailCarViewModel: DetailCarViewModel by viewModel()
     private lateinit var binding: ActivityDetailCarBinding
@@ -78,7 +79,7 @@ class DetailCarActivity : AppCompatActivity() {
                     override fun onLoadFailed(
                         e: GlideException?,
                         model: Any?,
-                        target: Target<Drawable>?,
+                        target: Target<Drawable>,
                         isFirstResource: Boolean
                     ): Boolean {
                         binding.loadBigImageCar.visibility = View.GONE
@@ -86,10 +87,10 @@ class DetailCarActivity : AppCompatActivity() {
                     }
 
                     override fun onResourceReady(
-                        resource: Drawable?,
-                        model: Any?,
-                        target: Target<Drawable>?,
-                        dataSource: DataSource?,
+                        resource: Drawable,
+                        model: Any,
+                        target: Target<Drawable>,
+                        dataSource: DataSource,
                         isFirstResource: Boolean
                     ): Boolean {
                         binding.loadBigImageCar.visibility = View.GONE

@@ -1,16 +1,21 @@
 package com.ppm.selat.finish_payment
 
+import com.ppm.selat.SelatActivity
+
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.Manifest
+import android.content.pm.PackageManager
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.OnBackPressedCallback
-import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import com.ppm.selat.R
 import com.ppm.selat.core.domain.model.OrderData
 import com.ppm.selat.core.utils.setLogo
@@ -21,7 +26,7 @@ import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
 import kotlin.random.Random
 
-class FinishPaymentActivity : AppCompatActivity() {
+class FinishPaymentActivity : SelatActivity() {
 
     private lateinit var binding: ActivityFinishPaymentBinding
     private lateinit var orderData: OrderData
@@ -92,6 +97,25 @@ class FinishPaymentActivity : AppCompatActivity() {
     }
 
     private fun setNotification() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            ActivityCompat.requestPermissions(
+                this,
+                arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                POST_NOTIFICATIONS_REQUEST_CODE,
+            )
+            return
+        }
+
+        showNotification()
+    }
+
+    private fun showNotification() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) return
+
         createNotificationDetail()
 
         val mainIntent = Intent(this, TransactionActivity::class.java)
@@ -114,6 +138,17 @@ class FinishPaymentActivity : AppCompatActivity() {
         notificationManagerCompat.notify(Random.nextInt(), notificationBuilder.build())
     }
 
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == POST_NOTIFICATIONS_REQUEST_CODE && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+            showNotification()
+        }
+    }
+
     private fun createNotificationDetail() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val name: CharSequence = "NotifikasiTransaksi"
@@ -124,5 +159,9 @@ class FinishPaymentActivity : AppCompatActivity() {
             val notificationManager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
             notificationManager.createNotificationChannel(notificationChannel)
         }
+    }
+
+    private companion object {
+        const val POST_NOTIFICATIONS_REQUEST_CODE = 1001
     }
 }

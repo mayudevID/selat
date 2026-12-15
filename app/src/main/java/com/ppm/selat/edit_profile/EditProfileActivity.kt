@@ -1,5 +1,7 @@
 package com.ppm.selat.edit_profile
 
+import com.ppm.selat.SelatActivity
+
 import android.annotation.SuppressLint
 import android.app.AlertDialog
 import android.content.Context
@@ -7,13 +9,11 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.text.InputType
-import android.util.Log
 import android.view.View
 import android.view.WindowManager
 import android.view.inputmethod.InputMethodManager
 import android.widget.TextView
 import android.widget.Toast
-import androidx.appcompat.app.AppCompatActivity
 import androidx.core.widget.doAfterTextChanged
 import androidx.core.widget.doOnTextChanged
 import com.chaos.view.PinView
@@ -27,7 +27,7 @@ import org.koin.androidx.viewmodel.ext.android.viewModel
 import java.text.SimpleDateFormat
 import java.util.*
 
-class EditProfileActivity : AppCompatActivity() {
+class EditProfileActivity : SelatActivity() {
 
     private val editProfileViewModel: EditProfileViewModel by viewModel()
     private lateinit var binding: ActivityEditProfileBinding
@@ -165,7 +165,6 @@ class EditProfileActivity : AppCompatActivity() {
                 binding.errorText.text = ""
                 binding.saveButton.isClickable = true
 
-                Log.d("EditProfileActivity", "$value, ${editProfileViewModel.dateBirth.value}")
 
                 editProfileViewModel.textValue.value = value
             }
@@ -213,7 +212,6 @@ class EditProfileActivity : AppCompatActivity() {
     }
 
     private fun sendData() {
-        Log.d("EditProfileActivity", "CALL SEND DATA")
         if (isNetworkAvailable(this@EditProfileActivity)) {
             val dialog = startLoadingDialog("Simpan...", this)
             editProfileViewModel.updateProfile().observe(this) { result ->

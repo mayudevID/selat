@@ -16,7 +16,6 @@ import com.ppm.selat.core.domain.repository.ICarRepository
 import com.ppm.selat.core.domain.repository.IPaymentRepository
 import com.ppm.selat.core.domain.repository.IRegionRepository
 import okhttp3.OkHttpClient
-import okhttp3.logging.HttpLoggingInterceptor
 import org.koin.android.ext.koin.androidContext
 import org.koin.dsl.module
 import retrofit2.Retrofit
@@ -35,7 +34,6 @@ val networkModule = module {
     single { FirebaseStorage.getInstance() }
     single {
         OkHttpClient.Builder()
-            .addInterceptor(HttpLoggingInterceptor().setLevel(HttpLoggingInterceptor.Level.BODY))
             .connectTimeout(120, TimeUnit.SECONDS)
             .readTimeout(120, TimeUnit.SECONDS)
             .build()

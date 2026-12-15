@@ -1,10 +1,11 @@
 package com.ppm.selat.terms_conditions
 
-import androidx.appcompat.app.AppCompatActivity
+import com.ppm.selat.SelatActivity
+
 import android.os.Bundle
 import com.ppm.selat.databinding.ActivityTermsConditionsBinding
 
-class TermsConditionsActivity : AppCompatActivity() {
+class TermsConditionsActivity : SelatActivity() {
 
     private lateinit var binding: ActivityTermsConditionsBinding
 

@@ -1,8 +1,8 @@
 package com.ppm.selat.login_history
 
-import androidx.appcompat.app.AppCompatActivity
+import com.ppm.selat.SelatActivity
+
 import android.os.Bundle
-import android.util.Log
 import android.view.View
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.ppm.selat.core.data.Resource
@@ -10,7 +10,7 @@ import com.ppm.selat.core.ui.login_history.ListLoginHistoryAdapter
 import com.ppm.selat.databinding.ActivityLoginHistoryBinding
 import org.koin.androidx.viewmodel.ext.android.viewModel
 
-class LoginHistoryActivity : AppCompatActivity() {
+class LoginHistoryActivity : SelatActivity() {
 
     private val loginHistoryViewModel : LoginHistoryViewModel by viewModel()
     private lateinit var binding: ActivityLoginHistoryBinding
@@ -60,7 +60,6 @@ class LoginHistoryActivity : AppCompatActivity() {
                         if (listData.isEmpty()) {
                             binding.emptyLoginHistory.visibility = View.VISIBLE
                         } else {
-                            Log.d("LoginHistoryActivity", listData.toString())
                             listLoginHistoryAdapter = ListLoginHistoryAdapter(ArrayList(listData))
                             binding.rvLoginHistory.adapter = listLoginHistoryAdapter
                             binding.loadLoginHistory.visibility = View.GONE

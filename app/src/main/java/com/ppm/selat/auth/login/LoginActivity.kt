@@ -1,5 +1,7 @@
 package com.ppm.selat.auth.login
 
+import com.ppm.selat.SelatActivity
+
 
 import android.content.Context
 import android.content.Intent
@@ -7,11 +9,9 @@ import android.graphics.Color
 import android.os.Bundle
 import android.text.method.HideReturnsTransformationMethod
 import android.text.method.PasswordTransformationMethod
-import android.util.Log
 import android.view.View
 import android.view.inputmethod.InputMethodManager
 import android.widget.TextView
-import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.widget.doOnTextChanged
 import androidx.lifecycle.lifecycleScope
@@ -30,7 +30,7 @@ import kotlinx.coroutines.launch
 import org.koin.androidx.viewmodel.ext.android.viewModel
 
 
-class LoginActivity : AppCompatActivity() {
+class LoginActivity : SelatActivity() {
 
     private val loginViewModel: LoginViewModel by viewModel()
 
@@ -124,19 +124,16 @@ class LoginActivity : AppCompatActivity() {
                     if (result != null) {
                         when (result) {
                             is Resource.Loading -> {
-                                Log.d("LoginActivity", "Loading")
                                 binding.loginButton.visibility = View.GONE
                                 binding.loadingLogo.visibility = View.VISIBLE
                             }
                             is Resource.Success -> {
-                                Log.d("LoginActivity", "Success")
                                 startActivity(Intent(this,HomeActivity::class.java))
                                 finish()
                             }
                             is Resource.Error -> {
                                 binding.loginButton.visibility = View.VISIBLE
                                 binding.loadingLogo.visibility = View.GONE
-                                Log.d("LoginActivity", result.message.toString())
                                 onSnackError(result.message.toString(), binding.root, applicationContext)
                             }
                         }

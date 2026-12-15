@@ -1,9 +1,9 @@
 package com.ppm.selat.transaction
 
+import com.ppm.selat.SelatActivity
+
 import android.content.Intent
-import androidx.appcompat.app.AppCompatActivity
 import android.os.Bundle
-import android.util.Log
 import android.view.View
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.ppm.selat.core.data.Resource
@@ -17,7 +17,7 @@ import com.ppm.selat.startLoadingDialog
 import com.ppm.selat.widget.onSnackError
 import org.koin.androidx.viewmodel.ext.android.viewModel
 
-class TransactionActivity : AppCompatActivity() {
+class TransactionActivity : SelatActivity() {
 
     private val transactionViewModel: TransactionViewModel by viewModel()
     private lateinit var binding: ActivityTransactionBinding
@@ -68,7 +68,6 @@ class TransactionActivity : AppCompatActivity() {
                             binding.loadTransaction.visibility = View.GONE
                             binding.emptyTransaction.visibility = View.VISIBLE
                         } else {
-                            Log.d("TransactionActivity", listData.toString())
                             listTransactionAdapter = ListTransactionAdapter(ArrayList(listData))
                             binding.rvTransaction.adapter = listTransactionAdapter
                             binding.loadTransaction.visibility = View.GONE

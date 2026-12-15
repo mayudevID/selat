@@ -1,7 +1,8 @@
 package com.ppm.selat.detail_profile
 
+import com.ppm.selat.SelatActivity
+
 import android.content.Intent
-import androidx.appcompat.app.AppCompatActivity
 import android.os.Bundle
 import androidx.lifecycle.lifecycleScope
 import com.ppm.selat.core.utils.TypeDataEdit
@@ -12,7 +13,7 @@ import com.ppm.selat.edit_profile.EditProfileActivity
 import kotlinx.coroutines.launch
 import org.koin.androidx.viewmodel.ext.android.viewModel
 
-class DetailProfileActivity : AppCompatActivity() {
+class DetailProfileActivity : SelatActivity() {
 
     private val detailProfileViewModel: DetailProfileViewModel by viewModel()
     private lateinit var binding: ActivityDetailProfileBinding

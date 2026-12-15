@@ -1,12 +1,13 @@
 package com.ppm.selat.location_car
 
+import com.ppm.selat.SelatActivity
+
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.Drawable
 import android.os.Build
 import android.os.Bundle
-import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.GoogleMap
@@ -20,7 +21,7 @@ import com.ppm.selat.R
 import com.ppm.selat.core.domain.model.Car
 import com.ppm.selat.databinding.ActivityLocationCarBinding
 
-class LocationCarActivity : AppCompatActivity(), OnMapReadyCallback {
+class LocationCarActivity : SelatActivity(), OnMapReadyCallback {
 
     private lateinit var mMap: GoogleMap
     private lateinit var binding: ActivityLocationCarBinding

@@ -1,11 +1,11 @@
 package com.ppm.selat.change_password
 
+import com.ppm.selat.SelatActivity
+
 import android.graphics.Color
-import androidx.appcompat.app.AppCompatActivity
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.util.Log
 import android.view.View
 import android.widget.TextView
 import android.widget.Toast
@@ -21,7 +21,7 @@ import kotlinx.coroutines.launch
 import org.koin.androidx.viewmodel.ext.android.viewModel
 import kotlin.time.Duration.Companion.seconds
 
-class ChangePasswordActivity : AppCompatActivity() {
+class ChangePasswordActivity : SelatActivity() {
 
     private val changePasswordViewModel: ChangePasswordViewModel by viewModel()
     private lateinit var binding: ActivityChangePasswordBinding
@@ -70,7 +70,6 @@ class ChangePasswordActivity : AppCompatActivity() {
                         ).show()
                     }
                     is Resource.Error -> {
-                        Log.d("ResetPasswordActivity", result.message.toString())
                         onSnackError(result.message.toString(), binding.root, applicationContext)
                     }
                     is Resource.Loading -> {

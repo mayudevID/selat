@@ -1,6 +1,7 @@
 package com.ppm.selat.edit_profile
 
-import androidx.appcompat.app.AppCompatActivity
+import com.ppm.selat.SelatActivity
+
 import android.os.Bundle
 import android.util.Log
 import android.view.View
@@ -31,7 +32,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import org.koin.androidx.viewmodel.ext.android.viewModel
 
-class EditAddressActivity : AppCompatActivity() {
+class EditAddressActivity : SelatActivity() {
 
     private lateinit var binding: ActivityEditAddressBinding
     private val editProfileViewModel: EditProfileViewModel by viewModel()

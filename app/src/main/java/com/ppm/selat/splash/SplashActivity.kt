@@ -1,8 +1,9 @@
 package com.ppm.selat.splash
 
+import com.ppm.selat.SelatActivity
+
 import android.annotation.SuppressLint
 import android.content.Intent
-import androidx.appcompat.app.AppCompatActivity
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -12,7 +13,7 @@ import com.ppm.selat.OnboardActivity
 import org.koin.androidx.viewmodel.ext.android.viewModel
 
 @SuppressLint("CustomSplashScreen")
-class SplashActivity : AppCompatActivity() {
+class SplashActivity : SelatActivity() {
 
     private val splashViewModel: SplashViewModel by viewModel()
 

@@ -46,6 +46,7 @@ class ListSuvAdapter(private var listSuv: ArrayList<Car>) : RecyclerView.Adapter
 
     @SuppressLint("SetTextI18n")
     override fun onBindViewHolder(holder: ListSuvViewHolder, position: Int) {
+        val isFirstItem = position == 0
         val data = listSuv[position]
         holder.carName.text = data.carBrand
         holder.price.text = "${data.price/1000.0}K / hari)"
@@ -59,7 +60,7 @@ class ListSuvAdapter(private var listSuv: ArrayList<Car>) : RecyclerView.Adapter
                 override fun onLoadFailed(
                     e: GlideException?,
                     model: Any?,
-                    target: Target<Drawable>?,
+                    target: Target<Drawable>,
                     isFirstResource: Boolean
                 ): Boolean {
                     holder.load.visibility = View.GONE
@@ -67,10 +68,10 @@ class ListSuvAdapter(private var listSuv: ArrayList<Car>) : RecyclerView.Adapter
                 }
 
                 override fun onResourceReady(
-                    resource: Drawable?,
-                    model: Any?,
-                    target: Target<Drawable>?,
-                    dataSource: DataSource?,
+                    resource: Drawable,
+                    model: Any,
+                    target: Target<Drawable>,
+                    dataSource: DataSource,
                     isFirstResource: Boolean
                 ): Boolean {
                     holder.load.visibility = View.GONE
@@ -80,7 +81,7 @@ class ListSuvAdapter(private var listSuv: ArrayList<Car>) : RecyclerView.Adapter
             })
             .into(holder.image)
         holder.itemView.margin(right = 38F)
-        if (position == 0) {
+        if (isFirstItem) {
             holder.itemView.margin(left = 36F)
         }
     }

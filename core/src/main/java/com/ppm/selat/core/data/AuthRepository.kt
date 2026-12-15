@@ -3,7 +3,6 @@ package com.ppm.selat.core.data
 import android.content.ContentResolver
 import android.content.res.Resources
 import android.net.Uri
-import android.util.Log
 import com.ppm.selat.core.R
 import com.ppm.selat.core.data.source.local.UserLocalDataSource
 import com.ppm.selat.core.data.source.remote.AuthDataSource
@@ -30,7 +29,6 @@ class AuthRepository(
     override fun loginToFirebase(loginData: LoginData): Flow<Resource<Boolean>> {
         return flow {
             emit(Resource.Loading())
-            Log.d("LoginActivity", "Loading 1")
             val result = authDataSource.loginToFirebase(loginData.email, loginData.password)
             when (val firebaseResponse = result.first()) {
                 is FirebaseResponse.Success -> {
@@ -53,7 +51,6 @@ class AuthRepository(
                                 address = dataResult.data["address"].toString(),
                                 job = dataResult.data["job"].toString()
                             )
-                            Log.d("LoginActivity", dataTemp.toString())
                             val saveResult = userLocalDataSource.saveUserData(dataTemp)
                             when (val getResource = saveResult.first()) {
                                 is Resource.Success -> {
@@ -86,7 +83,6 @@ class AuthRepository(
     override fun registerToFirebase(registerData: RegisterData): Flow<Resource<Boolean>> {
         return flow {
             emit(Resource.Loading())
-            Log.d("RegisterActivity", "Data Register: $registerData")
             val result =
                 authDataSource.registerToFirebase(registerData.email, registerData.password)
             when (val firebaseResponse = result.first()) {

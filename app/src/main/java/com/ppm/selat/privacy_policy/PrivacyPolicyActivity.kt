@@ -1,10 +1,11 @@
 package com.ppm.selat.privacy_policy
 
-import androidx.appcompat.app.AppCompatActivity
+import com.ppm.selat.SelatActivity
+
 import android.os.Bundle
 import com.ppm.selat.databinding.ActivityPrivacyPolicyBinding
 
-class PrivacyPolicyActivity : AppCompatActivity() {
+class PrivacyPolicyActivity : SelatActivity() {
 
     private lateinit var binding : ActivityPrivacyPolicyBinding
 

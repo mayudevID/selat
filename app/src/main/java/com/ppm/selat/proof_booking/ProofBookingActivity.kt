@@ -1,5 +1,7 @@
 package com.ppm.selat.proof_booking
 
+import com.ppm.selat.SelatActivity
+
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -19,7 +21,6 @@ import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
-import androidx.appcompat.app.AppCompatActivity
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -48,7 +49,7 @@ import java.io.IOException
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
 
-class ProofBookingActivity : AppCompatActivity() {
+class ProofBookingActivity : SelatActivity() {
 
     private val proofBookingViewModel : ProofBookingViewModel by viewModel()
     private lateinit var binding: ActivityProofBookingBinding
@@ -151,39 +152,21 @@ class ProofBookingActivity : AppCompatActivity() {
     }
 
     private fun createPdf() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            if (checkPermission()) {
+                saveInvoice()
+            } else {
+                requestPermission()
+            }
+            return
+        }
+
         Dexter.withContext(this).withPermissions(Manifest.permission.WRITE_EXTERNAL_STORAGE)
             .withListener(object : MultiplePermissionsListener {
                 @Override
                 override fun onPermissionsChecked(report: MultiplePermissionsReport) {
                     if (report.areAllPermissionsGranted()) {
-//                            ConstraintLayout layout = findViewById(R.id.lay);
-//                            ScrollView layout = findViewById(R.id.sView);
-                        val layout = binding.invoiceDetail
-
-                        val file: File? = saveBitMap(
-                            this@ProofBookingActivity,
-                            layout
-                        ) //which view you want to pass that view as parameter
-                        if (file != null) {
-                            Log.i("TAG", "Drawing saved to the gallery!")
-//                            Toast.makeText(
-//                                this@ProofBookingActivity,
-//                                "Sedang Menyimpan...",
-//                                Toast.LENGTH_SHORT
-//                            ).show()
-                            try {
-                                imageToPDF()
-                            } catch (e: FileNotFoundException) {
-                                e.printStackTrace()
-                            }
-                        } else {
-                            Log.i("TAG", "Oops! Image could not be saved.")
-                            Toast.makeText(
-                                this@ProofBookingActivity,
-                                "Klik kembali untuk menyimpan invoice",
-                                Toast.LENGTH_SHORT
-                            ).show()
-                        }
+                        saveInvoice()
                     } else {
                         Toast.makeText(
                             this@ProofBookingActivity,
@@ -201,6 +184,23 @@ class ProofBookingActivity : AppCompatActivity() {
                     token.continuePermissionRequest()
                 }
             }).check()
+    }
+
+    private fun saveInvoice() {
+        val file = saveBitMap(this, binding.invoiceDetail)
+        if (file != null) {
+            try {
+                imageToPDF()
+            } catch (_: FileNotFoundException) {
+                onSnackError("Invoice gagal tersimpan", binding.root, this)
+            }
+        } else {
+            Toast.makeText(
+                this,
+                "Klik kembali untuk menyimpan invoice",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
     }
 
     @Throws(FileNotFoundException::class)

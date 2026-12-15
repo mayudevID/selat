@@ -1,15 +1,15 @@
 package com.ppm.selat.auth.reset_password
 
+import com.ppm.selat.SelatActivity
+
 import android.content.Context
 import android.graphics.Color
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.util.Log
 import android.view.View
 import android.view.inputmethod.InputMethodManager
 import android.widget.TextView
-import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.widget.doOnTextChanged
 import androidx.lifecycle.lifecycleScope
@@ -22,7 +22,7 @@ import com.ppm.selat.widget.onSnackError
 import kotlinx.coroutines.launch
 import org.koin.androidx.viewmodel.ext.android.viewModel
 
-class ResetPasswordActivity : AppCompatActivity() {
+class ResetPasswordActivity : SelatActivity() {
 
     private val resetPasswordViewModel: ResetPasswordViewModel by viewModel()
     private lateinit var binding: ActivityResetPasswordBinding
@@ -94,7 +94,6 @@ class ResetPasswordActivity : AppCompatActivity() {
                                 handler.post(run)
                             }
                             is Resource.Error -> {
-                                Log.d("ResetPasswordActivity", result.message.toString())
                                 onSnackError(result.message.toString(), binding.root, applicationContext)
                             }
                             is Resource.Loading -> {

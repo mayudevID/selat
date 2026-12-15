@@ -1,5 +1,7 @@
 package com.ppm.selat.home
 
+import com.ppm.selat.SelatActivity
+
 import android.animation.AnimatorSet
 import android.animation.ObjectAnimator
 import android.content.Context
@@ -8,9 +10,7 @@ import android.net.ConnectivityManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.util.Log
 import android.view.View
-import androidx.appcompat.app.AppCompatActivity
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.view.PointerIconCompat.TYPE_NULL
 import androidx.core.view.updateLayoutParams
@@ -31,7 +31,7 @@ import com.ppm.selat.search_car.SearchCarActivity
 import org.koin.androidx.viewmodel.ext.android.viewModel
 
 
-class HomeActivity : AppCompatActivity() {
+class HomeActivity : SelatActivity() {
 
     private val homeViewModel: HomeViewModel by viewModel()
     private lateinit var binding: ActivityHomeBinding
@@ -182,9 +182,7 @@ class HomeActivity : AppCompatActivity() {
 
                             binding.errorMessage.visibility = View.GONE
                             if (sedanData.isEmpty()) {
-                                Log.d("HomeActivity", "SEDAN KOSONG")
                             } else {
-                                Log.d("HomeActivity", sedanData.size.toString())
                                 listSedanAdapter = ListSedanAdapter(sedanData)
                                 binding.rvListSedan.adapter = listSedanAdapter
                                 binding.loadSedanCar.visibility = View.GONE
@@ -193,9 +191,7 @@ class HomeActivity : AppCompatActivity() {
 
                             if (suvData.isEmpty()) {
                                 errorPage()
-                                Log.d("HomeActivity", "SUV KOSONG")
                             } else {
-                                Log.d("HomeActivity", suvData.size.toString())
                                 listSuvAdapter = ListSuvAdapter(suvData)
                                 binding.rvListSuv.adapter = listSuvAdapter
                                 binding.loadSuvCar.visibility = View.GONE
