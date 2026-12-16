@@ -1,0 +1,53 @@
+begin;
+select plan(16);
+
+insert into auth.users (id,aud,role,email,encrypted_password,email_confirmed_at,created_at,updated_at) values
+ ('51000000-0000-4000-8000-000000000001','authenticated','authenticated','rls-a@selat.invalid','',now(),now(),now()),
+ ('51000000-0000-4000-8000-000000000002','authenticated','authenticated','rls-b@selat.invalid','',now(),now(),now());
+insert into public.profiles(id,full_name) values
+ ('51000000-0000-4000-8000-000000000001','User A'),
+ ('51000000-0000-4000-8000-000000000002','User B')
+on conflict (id) do update set full_name=excluded.full_name;
+insert into public.bookings(id,booking_number,user_id,car_unit_id,pickup_at,return_at,rental_days,daily_rate_snapshot,rental_amount,total_amount,status) values
+ ('61000000-0000-4000-8000-000000000001','RLS-BOOKING-A','51000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000001','2032-01-01 10:00+07','2032-01-02 10:00+07',1,450000,450000,450000,'confirmed'),
+ ('61000000-0000-4000-8000-000000000002','RLS-BOOKING-B','51000000-0000-4000-8000-000000000002','40000000-0000-4000-8000-000000000002','2032-01-01 10:00+07','2032-01-02 10:00+07',1,450000,450000,450000,'confirmed');
+insert into public.payments(id,booking_id,provider,provider_transaction_id,amount,status) values
+ ('62000000-0000-4000-8000-000000000001','61000000-0000-4000-8000-000000000001','fixture','rls-payment-a',450000,'pending'),
+ ('62000000-0000-4000-8000-000000000002','61000000-0000-4000-8000-000000000002','fixture','rls-payment-b',450000,'pending');
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub','51000000-0000-4000-8000-000000000001',true);
+select is((select count(*)::integer from public.profiles),1,'User A sees only one profile');
+select is((select full_name from public.profiles where id='51000000-0000-4000-8000-000000000001'),'User A','User A reads own profile');
+select is((select count(*)::integer from public.profiles where id='51000000-0000-4000-8000-000000000002'),0,'User A cannot read User B profile');
+select lives_ok($test$
+  do $do$
+  declare affected integer;
+  begin
+    update public.profiles set full_name='Changed by A' where id='51000000-0000-4000-8000-000000000002';
+    get diagnostics affected = row_count;
+    if affected <> 0 then raise exception 'cross-user profile update affected % rows', affected; end if;
+  end
+  $do$;
+  $test$,'User A cannot update User B profile');
+select throws_ok($$update public.profiles set id='51000000-0000-4000-8000-000000000002' where id='51000000-0000-4000-8000-000000000001'$$,'42501',null,'profile ownership column cannot be updated');
+select throws_ok($$select count(*) from public.car_units$$,'42501',null,'authenticated cannot query internal units');
+select is((select count(*)::integer from public.payments where id='62000000-0000-4000-8000-000000000001'),1,'User A reads payment for own booking');
+select is((select count(*)::integer from public.payments where id='62000000-0000-4000-8000-000000000002'),0,'User A cannot read User B payment');
+select throws_ok($$update public.payments set amount=1,status='succeeded' where id='62000000-0000-4000-8000-000000000001'$$,'42501',null,'client cannot change payment amount or status');
+select throws_ok($$insert into public.bookings(booking_number,user_id,car_unit_id,pickup_at,return_at,rental_days,daily_rate_snapshot,rental_amount,total_amount)
+  values ('RLS-DIRECT','51000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000001',now(),now()+interval '1 day',1,1,1,1)$$,'42501',null,'client cannot create booking directly');
+select throws_ok($$insert into public.payments(booking_id,provider,amount) values ('61000000-0000-4000-8000-000000000001','test',1)$$,'42501',null,'client cannot create payment directly');
+
+select set_config('request.jwt.claim.sub','51000000-0000-4000-8000-000000000002',true);
+select is((select full_name from public.profiles where id='51000000-0000-4000-8000-000000000002'),'User B','User B reads own profile');
+select is((select count(*)::integer from public.profiles where id='51000000-0000-4000-8000-000000000001'),0,'User B cannot read User A profile');
+select is((select count(*)::integer from public.payments where id='62000000-0000-4000-8000-000000000002'),1,'User B reads payment for own booking');
+select is((select count(*)::integer from public.payments where id='62000000-0000-4000-8000-000000000001'),0,'User B cannot read User A payment');
+
+set local role anon;
+select set_config('request.jwt.claim.sub','',true);
+select throws_ok($$select * from public.profiles$$,'42501',null,'anonymous cannot read profiles');
+reset role;
+select * from finish();
+rollback;
