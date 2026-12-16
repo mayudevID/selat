@@ -30,6 +30,26 @@ class SupabaseCarCatalogRepository(private val client: SupabaseClient) : ICarCat
         rows.map { CatalogManufacturer(it.id.uuid(), it.name, it.slug) }
     }
 
+    override fun getVehicleTypes(): Flow<Resource<List<String>>> = catalogFlow {
+        // Read only the public active catalog; use bounded pages so this option list
+        // does not depend on the current search, filters, or visible car page.
+        val values = mutableSetOf<String>()
+        var offset = 0L
+        val pageSize = 500L
+        while (true) {
+            val page = client.from("cars").select(Columns.raw("vehicle_type")) {
+                filter { eq("is_active", true) }
+                order("vehicle_type", Order.ASCENDING)
+                order("id", Order.ASCENDING)
+                range(offset, offset + pageSize - 1)
+            }.decodeList<VehicleTypeRow>()
+            values += page.map { it.vehicle_type.trim().lowercase() }.filter(String::isNotEmpty)
+            if (page.size.toLong() < pageSize) break
+            offset += pageSize
+        }
+        values.sorted()
+    }
+
     override fun getCars(filter: CarCatalogFilter, offset: Int, pageSize: Int): Flow<Resource<CarCatalogPage>> = catalogFlow {
         require(offset >= 0 && pageSize in 1..50) { "Kursor katalog tidak valid." }
         val normalizedQuery = filter.query.trim()
@@ -127,6 +147,7 @@ class SupabaseCarCatalogRepository(private val client: SupabaseClient) : ICarCat
 
     @Serializable private data class ManufacturerRow(val id: String, val name: String, val slug: String)
     @Serializable private data class IdRow(val id: String)
+    @Serializable private data class VehicleTypeRow(@SerialName("vehicle_type") val vehicle_type: String)
     @Serializable private data class LocationRow(
         val id: String, val name: String, val address: String, val city: String, val province: String,
         val latitude: Double? = null, val longitude: Double? = null,

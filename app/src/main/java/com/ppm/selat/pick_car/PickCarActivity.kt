@@ -19,11 +19,20 @@ import com.ppm.selat.detail_car.DetailCarActivity
 import com.ppm.selat.search_car.SearchCarActivity
 import org.koin.androidx.viewmodel.ext.android.viewModel
 import kotlin.properties.Delegates
+import com.ppm.selat.home.CatalogHomeViewModel
+import com.ppm.selat.core.domain.model.CarCatalogFilter
+import com.ppm.selat.core.domain.model.CatalogManufacturer
+import com.ppm.selat.core.domain.model.AuthenticationState
+import com.ppm.selat.core.domain.result.Resource as CatalogResource
+import com.ppm.selat.search_car.CatalogSearchAdapter
+import com.ppm.selat.migration.SupabaseAccountActivity
+import androidx.recyclerview.widget.RecyclerView
 
 
 class PickCarActivity : SelatActivity() {
 
     private val pickCarViewModel: PickCarViewModel by viewModel()
+    private val catalogViewModel: CatalogHomeViewModel by viewModel()
     private lateinit var binding: ActivityPickCarBinding
     private lateinit var listAvailableCarAdapter: ListAvailableCarAdapter
     private lateinit var listCarManufacturerToPickAdapter: ListCarManufacturerToPickAdapter
@@ -31,13 +40,24 @@ class PickCarActivity : SelatActivity() {
 
     private var manufacturer: Manufacturer? = null
     private var typeCar: TypeCar? = null
+    private lateinit var catalogAdapter: CatalogSearchAdapter
+    private var catalogManufacturers = emptyList<CatalogManufacturer>()
+    private var vehicleTypes: List<String?> = listOf(null)
+    private var selectedManufacturerId: String? = null
+    private var selectedVehicleType: String? = null
+    private var updatingCatalogFilters = false
+    private var catalogItemCount = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (blockLegacyCatalogFlow()) return
         binding = ActivityPickCarBinding.inflate(layoutInflater)
         setContentView(binding.root)
         supportActionBar?.hide()
+
+        if (com.ppm.selat.BuildConfig.SUPABASE_AUTH_ENABLED) {
+            setupSupabasePickCar(savedInstanceState)
+            return
+        }
 
         typeCar = intent.getEnumExtra<TypeCar>()
         manufacturer = intent.getEnumExtra<Manufacturer>()
@@ -49,6 +69,140 @@ class PickCarActivity : SelatActivity() {
         setUpListener()
 
         getDataByParams()
+    }
+
+    private fun setupSupabasePickCar(savedInstanceState: Bundle?) {
+        selectedManufacturerId = savedInstanceState?.getString(STATE_MANUFACTURER)
+            ?: intent.getStringExtra(EXTRA_MANUFACTURER_ID)
+        selectedVehicleType = savedInstanceState?.getString(STATE_TYPE)
+            ?: intent.getStringExtra(EXTRA_VEHICLE_TYPE)?.lowercase()
+        binding.typeCarRecent.text = selectedVehicleType?.replaceFirstChar(Char::uppercase) ?: "Semua tipe"
+        setAppBarTitle()
+        binding.rvListManufacturerCarToPick.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
+        catalogAdapter = CatalogSearchAdapter { item ->
+            startActivity(Intent(this, DetailCarActivity::class.java).putExtra(DetailCarActivity.EXTRA_CAR_ID, item.id))
+        }
+        binding.rvListAvailableCarToPick.layoutManager = LinearLayoutManager(this)
+        binding.rvListAvailableCarToPick.adapter = catalogAdapter
+        binding.rvListAvailableCarToPick.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrolled(view: RecyclerView, dx: Int, dy: Int) {
+                if (dy > 0 && !view.canScrollVertically(1)) catalogViewModel.loadMore()
+            }
+        })
+        binding.backButtonFromPick.setOnClickListener { finish() }
+        binding.searchButton.setOnClickListener { startActivity(Intent(this, SearchCarActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION)) }
+        binding.filterButton.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                if (updatingCatalogFilters) return
+                val selected = vehicleTypes.getOrNull(position)
+                if (selectedVehicleType == selected) return
+                selectedVehicleType = selected
+                binding.typeCarRecent.text = selected?.replaceFirstChar(Char::uppercase) ?: "Semua tipe"
+                loadCatalogSelection()
+            }
+        }
+        binding.rvListManufacturerCarToPick.adapter = ListCarManufacturerToPickAdapter(arrayListOf(R.drawable.all_brands_pick), 0)
+        catalogViewModel.authentication.observe(this) { state ->
+            when (state) {
+                is AuthenticationState.Authenticated, AuthenticationState.Initializing, null -> Unit
+                AuthenticationState.PasswordRecovery -> {
+                    startActivity(Intent(this, SupabaseAccountActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+                    finish()
+                }
+                else -> finish()
+            }
+        }
+        catalogViewModel.manufacturers.observe(this) { state ->
+            if (state is CatalogResource.Success) {
+                catalogManufacturers = state.data.orEmpty()
+                val adapter = CatalogManufacturerPickAdapter(catalogManufacturers, selectedManufacturerId) { value ->
+                    if (selectedManufacturerId != value) {
+                        selectedManufacturerId = value
+                        loadCatalogSelection()
+                    }
+                }
+                binding.rvListManufacturerCarToPick.adapter = adapter
+            }
+        }
+        catalogViewModel.vehicleTypes.observe(this) { state ->
+            if (state is CatalogResource.Success) {
+                val previous = selectedVehicleType
+                val values = state.data.orEmpty()
+                vehicleTypes = listOf(null) + values
+                val labels = listOf("Semua tipe") + values.map { it.replaceFirstChar(Char::uppercase) }
+                val position = vehicleTypes.indexOf(previous).coerceAtLeast(0)
+                updatingCatalogFilters = true
+                selectedVehicleType = vehicleTypes[position]
+                binding.filterButton.adapter = CustomTypeCarAdapter(this, labels)
+                binding.filterButton.setSelection(position, false)
+                binding.typeCarRecent.text = labels[position]
+                updatingCatalogFilters = false
+            }
+        }
+        catalogViewModel.cars.observe(this) { state ->
+            when (state) {
+                is CatalogResource.Loading -> {
+                    if (catalogItemCount == 0) {
+                        binding.nsvDataLoading.visibility = View.VISIBLE
+                        binding.nsvDataMissing.visibility = View.GONE
+                        binding.nsvDataLoad.visibility = View.GONE
+                    }
+                }
+                is CatalogResource.Success -> {
+                    val cars = state.data?.items.orEmpty()
+                    catalogItemCount = cars.size
+                    binding.nsvDataLoading.visibility = View.GONE
+                    if (cars.isEmpty()) {
+                        binding.manufacturerTarget.text = catalogManufacturers.firstOrNull { it.id == selectedManufacturerId }?.name ?: "Kendaraan"
+                        binding.typeTarget.text = selectedVehicleType?.replaceFirstChar(Char::uppercase) ?: "semua tipe"
+                        binding.nsvDataMissing.visibility = View.VISIBLE
+                        binding.nsvDataLoad.visibility = View.GONE
+                    } else {
+                        binding.nsvDataMissing.visibility = View.GONE
+                        binding.nsvDataLoad.visibility = View.VISIBLE
+                        catalogAdapter.submit(cars)
+                    }
+                }
+                is CatalogResource.Error -> {
+                    binding.nsvDataLoading.visibility = View.GONE
+                    binding.manufacturerTarget.text = state.message ?: "Katalog"
+                    binding.nsvDataMissing.visibility = View.VISIBLE
+                    binding.nsvDataLoad.visibility = View.GONE
+                }
+            }
+        }
+        catalogViewModel.paginationError.observe(this) { message ->
+            if (message != null) {
+                binding.typeTarget.text = "$message · ketuk untuk mencoba lagi"
+                binding.nsvDataMissing.visibility = View.VISIBLE
+                binding.typeTarget.setOnClickListener { catalogViewModel.retryLoadMore() }
+            } else {
+                binding.typeTarget.setOnClickListener(null)
+            }
+        }
+        catalogViewModel.loadManufacturers()
+        catalogViewModel.loadVehicleTypes()
+        loadCatalogSelection()
+    }
+
+    private fun loadCatalogSelection() {
+        catalogItemCount = 0
+        catalogAdapter.submit(emptyList())
+        catalogViewModel.search(CarCatalogFilter(manufacturerId = selectedManufacturerId, vehicleType = selectedVehicleType), debounce = false)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        selectedManufacturerId?.let { outState.putString(STATE_MANUFACTURER, it) }
+        selectedVehicleType?.let { outState.putString(STATE_TYPE, it) }
+        super.onSaveInstanceState(outState)
+    }
+
+    companion object {
+        const val EXTRA_MANUFACTURER_ID = "catalog_manufacturer_id"
+        const val EXTRA_VEHICLE_TYPE = "catalog_vehicle_type"
+        private const val STATE_MANUFACTURER = "catalog_selected_manufacturer"
+        private const val STATE_TYPE = "catalog_selected_type"
     }
 
     private fun setAppBarTitle() {

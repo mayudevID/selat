@@ -30,6 +30,7 @@ import com.ppm.selat.security.SecurityActivity
 import com.ppm.selat.startLoadingDialog
 import com.ppm.selat.terms_conditions.TermsConditionsActivity
 import com.ppm.selat.transaction.TransactionActivity
+import com.ppm.selat.core.domain.model.AuthenticationState
 import org.koin.androidx.viewmodel.ext.android.viewModel
 
 class ProfileActivity : SelatActivity() {
@@ -47,14 +48,41 @@ class ProfileActivity : SelatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
 
         super.onCreate(savedInstanceState)
-        if (blockLegacyCatalogFlow(com.ppm.selat.migration.SupabaseAccountActivity::class.java)) return
         binding = ActivityProfileBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
         supportActionBar?.hide()
 
+        if (com.ppm.selat.BuildConfig.SUPABASE_AUTH_ENABLED) {
+            hideUnsupportedSupabaseEntries()
+            profileViewModel.authenticationState.observe(this) { state ->
+                when (state) {
+                    is AuthenticationState.Authenticated, AuthenticationState.Initializing, null -> Unit
+                    AuthenticationState.PasswordRecovery -> {
+                        startActivity(Intent(this, com.ppm.selat.migration.SupabaseAccountActivity::class.java))
+                        finish()
+                    }
+                    else -> {
+                        startActivity(Intent(this, LoginActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+                        finish()
+                    }
+                }
+            }
+        } else if (blockLegacyCatalogFlow(com.ppm.selat.migration.SupabaseAccountActivity::class.java)) {
+            return
+        }
+
         setUpProfile()
         setUpListener()
+    }
+
+    private fun hideUnsupportedSupabaseEntries() {
+        listOf(
+            binding.freeUser,
+            binding.keamananIcon, binding.keamananText, binding.keamananButton, binding.border1,
+            binding.transaksiIcon, binding.transaksiText, binding.transaksiButton, binding.bigBorder2,
+            binding.pembayaranIcon, binding.pembayaranText, binding.pembayaranButton, binding.bigBorder4,
+        ).forEach { it.visibility = android.view.View.GONE }
     }
 
     private fun setUpProfile() {
@@ -81,7 +109,11 @@ class ProfileActivity : SelatActivity() {
         }
 
         binding.dataPribadiButton.setOnClickListener {
-            val intent = Intent(this@ProfileActivity, DetailProfileActivity::class.java)
+            val intent = Intent(
+                this@ProfileActivity,
+                if (com.ppm.selat.BuildConfig.SUPABASE_AUTH_ENABLED) com.ppm.selat.migration.SupabaseAccountActivity::class.java
+                else DetailProfileActivity::class.java
+            )
             startActivity(intent)
         }
 

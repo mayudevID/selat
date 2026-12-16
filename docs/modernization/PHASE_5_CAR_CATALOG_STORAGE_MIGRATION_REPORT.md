@@ -1,5 +1,7 @@
 # Phase 5 — Migrasi Katalog Kendaraan dan Storage
 
+> Addendum Phase 5.1 (16 Desember 2026): audit dan remediasi parsial katalog/UI dicatat di [PHASE_5_1_UI_RESTORATION_AND_CATALOG_REMEDIATION_REPORT.md](PHASE_5_1_UI_RESTORATION_AND_CATALOG_REMEDIATION_REPORT.md). Restorasi original UI belum selesai; readiness tetap **NOT READY FOR PHASE 6**. Historical evidence Phase 5 di bawah ini tidak dihapus.
+
 Tanggal validasi: 16 Desember 2026  
 Branch: `main`  
 HEAD awal: `f13457b38fc996771cebc6799a3eafd2c45555a9` (`fix: handle secure email change callbacks`)  

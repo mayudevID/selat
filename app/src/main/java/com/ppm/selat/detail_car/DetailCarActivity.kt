@@ -23,6 +23,8 @@ import com.ppm.selat.navigation.requireCarData
 import com.ppm.selat.navigation.toNavigationData
 import com.ppm.selat.databinding.ActivityDetailCarBinding
 import com.ppm.selat.location_car.LocationCarActivity
+import com.ppm.selat.home.CatalogHomeViewModel
+import com.ppm.selat.core.domain.result.Resource as CatalogResource
 import com.ppm.selat.payment.PaymentActivity
 import org.koin.androidx.viewmodel.ext.android.viewModel
 import java.text.DecimalFormat
@@ -31,16 +33,21 @@ import java.text.DecimalFormatSymbols
 class DetailCarActivity : SelatActivity() {
 
     private val detailCarViewModel: DetailCarViewModel by viewModel()
+    private val catalogViewModel: CatalogHomeViewModel by viewModel()
     private lateinit var binding: ActivityDetailCarBinding
     private lateinit var carData: Car
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (blockLegacyCatalogFlow()) return
         binding = ActivityDetailCarBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
         supportActionBar?.hide()
+
+        if (com.ppm.selat.BuildConfig.SUPABASE_AUTH_ENABLED) {
+            setUpSupabaseDetail()
+            return
+        }
         binding.payButton.isClickable = false
         binding.payButton.alpha = 0.5F
 
@@ -59,6 +66,72 @@ class DetailCarActivity : SelatActivity() {
                 backFromPage()
             }
         })
+    }
+
+    private fun setUpSupabaseDetail() {
+        binding.mapsDisplay.visibility = View.GONE
+        binding.statusCar.visibility = View.GONE
+        binding.payButton.visibility = View.GONE
+        binding.location.text = "Deskripsi"
+        findViewById<android.widget.ImageView>(R.id.icon_2).setImageResource(R.drawable.fa6_solid_gear)
+        findViewById<View>(R.id.icon_4).visibility = View.INVISIBLE
+        binding.specification.text = "Informasi kendaraan"
+        binding.backButton.setOnClickListener { finish() }
+        val id = intent.getStringExtra(EXTRA_CAR_ID)
+        if (id.isNullOrBlank()) {
+            binding.typeBrand.text = "Kendaraan tidak ditemukan"
+            binding.loadBigImageCar.visibility = View.GONE
+            return
+        }
+        catalogViewModel.car(id).observe(this) { result ->
+            when (result) {
+                is CatalogResource.Loading -> binding.loadBigImageCar.visibility = View.VISIBLE
+                is CatalogResource.Success -> {
+                    binding.loadBigImageCar.visibility = View.GONE
+                    val car = result.data ?: return@observe
+                    binding.typeBrand.text = "${car.manufacturer.name} ${car.name}"
+                    binding.yearProduction.text = car.productionYear?.let { "Tahun $it" }.orEmpty()
+                    binding.yearProduction.visibility = if (car.productionYear == null) View.GONE else View.VISIBLE
+                    val format = DecimalFormat.getCurrencyInstance() as DecimalFormat
+                    val symbols = DecimalFormatSymbols().apply {
+                        currencySymbol = "Rp"
+                        monetaryDecimalSeparator = ','
+                        groupingSeparator = '.'
+                    }
+                    format.decimalFormatSymbols = symbols
+                    binding.priceData.text = format.format(car.dailyRate)
+                    binding.desc1.text = "Kapasitas ${car.seatingCapacity} orang"
+                    binding.desc2.text = car.transmission.orEmpty()
+                    binding.desc3.text = car.fuelType.orEmpty()
+                    binding.desc4.text = car.description.orEmpty()
+                    binding.desc1.visibility = if (car.seatingCapacity > 0) View.VISIBLE else View.GONE
+                    binding.desc2.visibility = if (car.transmission.isNullOrBlank()) View.GONE else View.VISIBLE
+                    findViewById<View>(R.id.icon_2).visibility = if (car.transmission.isNullOrBlank()) View.GONE else View.VISIBLE
+                    binding.desc3.visibility = if (car.fuelType.isNullOrBlank()) View.GONE else View.VISIBLE
+                    findViewById<View>(R.id.icon_3).visibility = if (car.fuelType.isNullOrBlank()) View.GONE else View.VISIBLE
+                    val description = !car.description.isNullOrBlank()
+                    binding.location.visibility = if (description) View.VISIBLE else View.GONE
+                    binding.desc4.visibility = if (description) View.VISIBLE else View.GONE
+                    binding.logoBrand.visibility = View.GONE
+                    Glide.with(this)
+                        .load(car.primaryImage?.publicUrl)
+                        .placeholder(R.drawable.ic_catalog_placeholder)
+                        .error(R.drawable.ic_catalog_placeholder)
+                        .centerCrop()
+                        .into(binding.bigImageCar)
+                }
+                is CatalogResource.Error -> {
+                    binding.loadBigImageCar.visibility = View.GONE
+                    binding.typeBrand.text = "Kendaraan tidak tersedia"
+                    binding.bigImageCar.setImageResource(R.drawable.ic_catalog_placeholder)
+                }
+            }
+        }
+        Handler(Looper.getMainLooper()).postDelayed({ binding.motionTop.transitionToEnd() }, 50)
+    }
+
+    companion object {
+        const val EXTRA_CAR_ID = "catalog_car_id"
     }
 
     private fun setUpPage() {

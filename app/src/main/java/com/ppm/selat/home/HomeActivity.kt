@@ -6,6 +6,7 @@ import android.animation.AnimatorSet
 import android.animation.ObjectAnimator
 import android.content.Context
 import android.content.Intent
+import android.graphics.BitmapFactory
 import android.net.ConnectivityManager
 import android.os.Bundle
 import android.os.Handler
@@ -15,6 +16,9 @@ import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.view.PointerIconCompat.TYPE_NULL
 import androidx.core.view.updateLayoutParams
 import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import com.bumptech.glide.Glide
 import com.bumptech.glide.load.engine.DiskCacheStrategy
 import com.ppm.selat.core.domain.result.Resource
@@ -31,17 +35,32 @@ import com.ppm.selat.pick_car.PickCarActivity
 import com.ppm.selat.search_car.SearchCarActivity
 import org.koin.androidx.viewmodel.ext.android.viewModel
 import com.ppm.selat.BuildConfig
+import com.ppm.selat.core.domain.model.CarCatalogFilter
+import com.ppm.selat.core.domain.model.CarCatalogItem
+import com.ppm.selat.core.domain.model.CatalogManufacturer
+import com.ppm.selat.core.domain.model.AuthenticationState
+import com.ppm.selat.auth.login.LoginActivity
+import com.ppm.selat.migration.SupabaseAccountActivity
 
 
 class HomeActivity : SelatActivity() {
 
     private val homeViewModel: HomeViewModel by viewModel()
+    private val catalogViewModel: CatalogHomeViewModel by viewModel()
     private lateinit var binding: ActivityHomeBinding
     private lateinit var listSedanAdapter: ListSedanAdapter
     private lateinit var listSuvAdapter: ListSuvAdapter
     private lateinit var listCarManufacturerAdapter: ListCarManufacturerAdapter
     private val sedanData = ArrayList<Car>()
     private val suvData = ArrayList<Car>()
+    private var originalCatalogCars = emptyList<CarCatalogItem>()
+    private var originalCatalogManufacturers = emptyList<CatalogManufacturer>()
+    private lateinit var originalSedanAdapter: OriginalCatalogCarAdapter
+    private lateinit var originalOtherAdapter: OriginalCatalogCarAdapter
+    private var originalManufacturerAdapter: ListCarManufacturerAdapter? = null
+    private var avatarRequest: Job? = null
+    private var avatarOwner: String? = null
+    private var avatarPath: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -50,8 +69,7 @@ class HomeActivity : SelatActivity() {
 
         supportActionBar?.hide()
         if (BuildConfig.SUPABASE_AUTH_ENABLED) {
-            startActivity(Intent(this, CatalogHomeActivity::class.java))
-            finish()
+            setUpSupabaseCatalogOnOriginalHome()
             return
         }
         binding.searchBar.inputType = TYPE_NULL
@@ -64,6 +82,137 @@ class HomeActivity : SelatActivity() {
         Handler(Looper.getMainLooper()).postDelayed({
             setUpAnimation()
         }, 10)
+    }
+
+    private fun setUpSupabaseCatalogOnOriginalHome() {
+        binding.searchBar.inputType = TYPE_NULL
+        binding.suvText.text = "Kendaraan lainnya"
+        binding.rvListCarBrands.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
+        originalSedanAdapter = OriginalCatalogCarAdapter(::openCatalogDetail)
+        originalOtherAdapter = OriginalCatalogCarAdapter(::openCatalogDetail)
+        binding.rvListSedan.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
+        binding.rvListSuv.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
+        binding.rvListSedan.adapter = originalSedanAdapter
+        binding.rvListSuv.adapter = originalOtherAdapter
+
+        val openSearch = View.OnClickListener {
+            startActivity(Intent(this, SearchCarActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION))
+        }
+        binding.layoutSearchBar.setOnClickListener(openSearch)
+        binding.searchBar.setOnClickListener(openSearch)
+        binding.profileBanner.setOnClickListener { startActivity(Intent(this, ProfileActivity::class.java)) }
+        binding.expandSedan.setOnClickListener { openCatalogSelection(vehicleType = "sedan") }
+        binding.expandSuv.setOnClickListener { openCatalogSelection() }
+        binding.retryButton.setOnClickListener { catalogViewModel.search(CarCatalogFilter(), debounce = false) }
+
+        catalogViewModel.user.observe(this) { user ->
+            binding.userName.text = user.name?.takeIf(String::isNotBlank) ?: "Selamat datang"
+            if (user.id != avatarOwner) {
+                avatarOwner = user.id
+                avatarPath = null
+                avatarRequest?.cancel()
+                binding.profileImage.setImageResource(com.ppm.selat.core.R.drawable.temp_pp)
+            }
+            val path = user.photoUrl?.takeIf(String::isNotBlank) ?: return@observe
+            val ownerId = user.id ?: return@observe
+            if (avatarPath == path) return@observe
+            avatarRequest?.cancel()
+            avatarRequest = lifecycleScope.launch {
+                catalogViewModel.downloadAvatar().collect { state ->
+                    val latest = catalogViewModel.user.value
+                    if (state is Resource.Success && latest?.id == ownerId && latest.photoUrl == path && avatarOwner == ownerId) {
+                        state.data?.let { bytes -> BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.let { bitmap ->
+                            binding.profileImage.setImageBitmap(bitmap)
+                            avatarPath = path
+                        } }
+                    }
+                }
+            }
+        }
+        catalogViewModel.authentication.observe(this) { state ->
+            when (state) {
+                is AuthenticationState.Authenticated -> Unit
+                AuthenticationState.Initializing, null -> Unit
+                AuthenticationState.PasswordRecovery -> {
+                    startActivity(Intent(this, SupabaseAccountActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+                    finish()
+                }
+                else -> {
+                    startActivity(Intent(this, LoginActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+                    finish()
+                }
+            }
+        }
+        catalogViewModel.manufacturers.observe(this) { state ->
+            if (state is Resource.Success) {
+                originalCatalogManufacturers = state.data.orEmpty()
+                val adapter = ListCarManufacturerAdapter(ArrayList(originalCatalogManufacturers.map { it.name }))
+                adapter.setOnItemClickCallback(object : ListCarManufacturerAdapter.OnItemClickCallback {
+                    override fun onItemClicked(data: String) {
+                        originalCatalogManufacturers.firstOrNull { it.name == data }?.let { openCatalogSelection(it.id) }
+                    }
+                    override fun onItemDeleted(data: String) = Unit
+                })
+                originalManufacturerAdapter = adapter
+                binding.rvListCarBrands.adapter = adapter
+            }
+        }
+        catalogViewModel.cars.observe(this) { state ->
+            when (state) {
+                is Resource.Loading -> {
+                    binding.loadSedanCar.visibility = View.VISIBLE
+                    binding.loadSuvCar.visibility = View.VISIBLE
+                    binding.errorMessage.visibility = View.GONE
+                }
+                is Resource.Success -> {
+                    binding.loadSedanCar.visibility = View.GONE
+                    binding.loadSuvCar.visibility = View.GONE
+                    binding.errorMessage.visibility = View.GONE
+                    originalCatalogCars = state.data?.items.orEmpty()
+                    val sedans = originalCatalogCars.filter { it.vehicleType == "sedan" }
+                    val others = originalCatalogCars.filterNot { it.vehicleType == "sedan" }
+                    val otherTypes = others.map { it.vehicleType }.distinct().sorted()
+                    binding.suvText.text = otherTypes.joinToString(" · ") { it.replaceFirstChar(Char::uppercase) }
+                    originalSedanAdapter.submit(sedans)
+                    originalOtherAdapter.submit(others)
+                    binding.sedanText.visibility = if (sedans.isEmpty()) View.GONE else View.VISIBLE
+                    binding.expandSedan.visibility = if (sedans.isEmpty()) View.GONE else View.VISIBLE
+                    binding.rvListSedan.visibility = if (sedans.isEmpty()) View.GONE else View.VISIBLE
+                    binding.suvText.visibility = if (others.isEmpty()) View.GONE else View.VISIBLE
+                    binding.expandSuv.visibility = if (others.isEmpty()) View.GONE else View.VISIBLE
+                    binding.rvListSuv.visibility = if (others.isEmpty()) View.GONE else View.VISIBLE
+                    binding.suvText.updateLayoutParams<ConstraintLayout.LayoutParams> {
+                        topToBottom = binding.rvListSedan.id
+                        topMargin = 30
+                    }
+                }
+                is Resource.Error -> {
+                    binding.loadSedanCar.visibility = View.GONE
+                    binding.loadSuvCar.visibility = View.GONE
+                    binding.sedanText.visibility = View.GONE
+                    binding.suvText.visibility = View.GONE
+                    binding.expandSedan.visibility = View.GONE
+                    binding.expandSuv.visibility = View.GONE
+                    binding.rvListSedan.visibility = View.GONE
+                    binding.rvListSuv.visibility = View.GONE
+                    binding.errorMessage.visibility = View.VISIBLE
+                }
+            }
+        }
+        catalogViewModel.loadManufacturers()
+        catalogViewModel.search(CarCatalogFilter(), debounce = false)
+        Handler(Looper.getMainLooper()).postDelayed({ setUpAnimation() }, 10)
+    }
+
+    private fun openCatalogDetail(item: CarCatalogItem) {
+        startActivity(Intent(this, DetailCarActivity::class.java).putExtra(DetailCarActivity.EXTRA_CAR_ID, item.id))
+    }
+
+    private fun openCatalogSelection(manufacturerId: String? = null, vehicleType: String? = null) {
+        val intent = Intent(this, PickCarActivity::class.java)
+        manufacturerId?.let { intent.putExtra(PickCarActivity.EXTRA_MANUFACTURER_ID, it) }
+        vehicleType?.let { intent.putExtra(PickCarActivity.EXTRA_VEHICLE_TYPE, it) }
+        startActivity(intent)
     }
 
     private fun setUpProfile() {

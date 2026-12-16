@@ -201,7 +201,6 @@
             android:name=".home.HomeActivity"
             android:exported="false" />
         <activity android:name=".home.CatalogHomeActivity" android:exported="false" />
-        <activity android:name=".home.CatalogDetailActivity" android:exported="false" />
         <activity android:name=".home.CatalogLocationsActivity" android:exported="false" />
         <activity
             android:screenOrientation="portrait"

@@ -27,15 +27,32 @@ class CatalogHomeViewModel(auth: AuthUseCase, private val catalog: CarCatalogUse
     private var generation = 0
     private var nextOffset: Int? = null
     private var loadingMore = false
+    private val mutablePaginationError = MutableStateFlow<String?>(null)
+    val paginationError = mutablePaginationError.asLiveData()
+    private var manufacturerRequest: Job? = null
 
-    fun loadManufacturers() = viewModelScope.launch {
-        catalog.manufacturers().collect { mutableManufacturers.value = it }
+    fun loadManufacturers() {
+        manufacturerRequest?.cancel()
+        manufacturerRequest = viewModelScope.launch {
+            catalog.manufacturers().collect { mutableManufacturers.value = it }
+        }
+    }
+
+    private val mutableVehicleTypes = MutableStateFlow<Resource<List<String>>>(Resource.Loading())
+    val vehicleTypes = mutableVehicleTypes.asLiveData()
+    private var typeRequest: Job? = null
+    fun loadVehicleTypes() {
+        typeRequest?.cancel()
+        typeRequest = viewModelScope.launch {
+            catalog.vehicleTypes().collect { mutableVehicleTypes.value = it }
+        }
     }
 
     fun search(filter: CarCatalogFilter, debounce: Boolean = true) {
         currentFilter = filter
         nextOffset = null
         loadingMore = false
+        mutablePaginationError.value = null
         val ownGeneration = ++generation
         request?.cancel()
         request = viewModelScope.launch {
@@ -49,10 +66,22 @@ class CatalogHomeViewModel(auth: AuthUseCase, private val catalog: CarCatalogUse
         }
     }
 
+    fun clearResults() {
+        ++generation
+        request?.cancel()
+        request = null
+        nextOffset = null
+        loadingMore = false
+        currentFilter = CarCatalogFilter()
+        mutablePaginationError.value = null
+        mutableCars.value = Resource.Success(CarCatalogPage(emptyList(), null))
+    }
+
     fun loadMore() {
         val offset = nextOffset ?: return
-        if (loadingMore) return
+        if (loadingMore || mutablePaginationError.value != null) return
         loadingMore = true
+        mutablePaginationError.value = null
         val ownGeneration = generation
         request = viewModelScope.launch {
             catalog.cars(currentFilter, offset).collect { state ->
@@ -68,11 +97,19 @@ class CatalogHomeViewModel(auth: AuthUseCase, private val catalog: CarCatalogUse
                         }
                         loadingMore = false
                     }
-                    is Resource.Error -> { loadingMore = false; mutableCars.value = state }
+                    is Resource.Error -> {
+                        loadingMore = false
+                        mutablePaginationError.value = state.message ?: "Halaman berikutnya gagal dimuat."
+                    }
                     is Resource.Loading -> Unit
                 }
             }
         }
+    }
+
+    fun retryLoadMore() {
+        mutablePaginationError.value = null
+        loadMore()
     }
 
     fun locations() = catalog.locations().asLiveData()

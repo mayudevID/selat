@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.Flow
 
 interface ICarCatalogRepository {
     fun getManufacturers(): Flow<Resource<List<CatalogManufacturer>>>
+    fun getVehicleTypes(): Flow<Resource<List<String>>>
     fun getCars(filter: CarCatalogFilter, offset: Int = 0, pageSize: Int = 20): Flow<Resource<CarCatalogPage>>
     fun getCar(id: String): Flow<Resource<CarCatalogItem>>
     fun getRentalLocations(): Flow<Resource<List<RentalLocation>>>
