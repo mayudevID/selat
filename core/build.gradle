@@ -10,17 +10,28 @@ kapt {
     correctErrorTypes = true
 }
 
+def supabaseLocalProperties = new Properties()
+def supabaseLocalPropertiesFile = rootProject.file("local.properties")
+if (supabaseLocalPropertiesFile.exists()) {
+    supabaseLocalPropertiesFile.withInputStream { supabaseLocalProperties.load(it) }
+}
+def supabaseAuthEnabled = providers.gradleProperty("SUPABASE_AUTH_ENABLED").orNull ?:
+        providers.environmentVariable("SUPABASE_AUTH_ENABLED").orNull ?:
+        supabaseLocalProperties.getProperty("SUPABASE_AUTH_ENABLED", "false")
+
 android {
     compileSdk 36
 
     buildFeatures {
         viewBinding = true
+        buildConfig = true
     }
 
     defaultConfig {
-        minSdk 21
+        minSdk 26
         targetSdk 36
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField "boolean", "SUPABASE_AUTH_ENABLED", supabaseAuthEnabled.toBoolean().toString()
         consumerProguardFiles "consumer-rules.pro"
     }
 
@@ -34,6 +45,7 @@ android {
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
+        coreLibraryDesugaringEnabled true
     }
 
     kotlin {
@@ -47,6 +59,8 @@ android {
 
 dependencies {
     implementation fileTree(dir: "libs", include: ["*.jar"])
+
+    coreLibraryDesugaring libs.desugar.jdk.libs
 
     implementation libs.androidx.core.ktx
     implementation libs.androidx.appcompat
@@ -71,6 +85,12 @@ dependencies {
     implementation libs.kotlinx.coroutines.android
     implementation libs.kotlinx.coroutines.play.services
     implementation libs.kotlinx.serialization.json
+    implementation platform(libs.supabase.bom)
+    implementation libs.supabase.auth
+    implementation libs.supabase.postgrest
+    implementation libs.supabase.storage
+    implementation libs.ktor.client.android
+    implementation libs.multiplatform.settings
     implementation libs.retrofit
     implementation libs.retrofit.converter.gson
     implementation platform(libs.okhttp.bom)

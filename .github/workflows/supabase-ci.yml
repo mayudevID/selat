@@ -6,12 +6,14 @@ on:
     paths:
       - 'supabase/**'
       - 'scripts/test_supabase_storage.py'
+      - 'scripts/test_supabase_auth_profile.py'
       - '.github/workflows/supabase-ci.yml'
   pull_request:
     branches: [main]
     paths:
       - 'supabase/**'
       - 'scripts/test_supabase_storage.py'
+      - 'scripts/test_supabase_auth_profile.py'
       - '.github/workflows/supabase-ci.yml'
 
 permissions:
@@ -47,6 +49,15 @@ jobs:
           . "$env_file"
           set +a
           python3 scripts/test_supabase_storage.py
+      - name: Run local Auth and Profile API integration tests
+        run: |
+          env_file="$(mktemp)"
+          trap 'rm -f "$env_file"' EXIT
+          supabase status -o env --override-name api.url=SUPABASE_URL > "$env_file"
+          set -a
+          . "$env_file"
+          set +a
+          python3 scripts/test_supabase_auth_profile.py
       - name: Stop local Supabase
         if: always()
         run: supabase stop --no-backup

@@ -4,6 +4,7 @@ import android.app.Application
 import com.ppm.selat.core.di.databaseModule
 import com.ppm.selat.core.di.networkModule
 import com.ppm.selat.core.di.repositoryModule
+import com.ppm.selat.di.supabaseConfigurationModule
 import com.ppm.selat.di.useCaseModule
 import com.ppm.selat.di.viewModelModule
 import org.koin.android.ext.koin.androidContext
@@ -22,6 +23,7 @@ open class MyApplication : Application() {
                     databaseModule,
                     networkModule,
                     repositoryModule,
+                    supabaseConfigurationModule,
                     useCaseModule,
                     viewModelModule
                 )

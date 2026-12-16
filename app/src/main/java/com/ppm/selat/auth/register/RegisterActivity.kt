@@ -4,6 +4,7 @@ import com.ppm.selat.SelatActivity
 
 import android.app.AlertDialog
 import android.content.Context
+import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import android.os.Handler
@@ -21,6 +22,7 @@ import com.google.android.material.snackbar.Snackbar
 import com.ppm.selat.R
 import com.ppm.selat.core.domain.result.Resource
 import com.ppm.selat.core.utils.AESEncryption
+import com.ppm.selat.BuildConfig
 import com.ppm.selat.core.utils.dismissKeyboard
 import com.ppm.selat.core.utils.emailPattern
 import com.ppm.selat.databinding.ActivityRegisterBinding
@@ -107,10 +109,10 @@ class RegisterActivity : SelatActivity() {
                 registerViewModel.emailFlow.value = text.toString().trim()
             }
             passEditText.doOnTextChanged { text, _, _, _ ->
-                registerViewModel.passwordFlow.value = text.toString().trim()
+                registerViewModel.passwordFlow.value = text.toString()
             }
             confirmPassEditText.doOnTextChanged { text, _, _, _ ->
-                registerViewModel.cPasswordFlow.value = text.toString().trim()
+                registerViewModel.cPasswordFlow.value = text.toString()
             }
         }
 
@@ -168,7 +170,7 @@ class RegisterActivity : SelatActivity() {
            } else if (cPasswordX == "") {
                onSnackError("Mohon konfirmasi password", binding.root, applicationContext)
            } else {
-               showCreatePin()
+               if (BuildConfig.SUPABASE_AUTH_ENABLED) sendData() else showCreatePin()
            }
         }
 
@@ -190,6 +192,7 @@ class RegisterActivity : SelatActivity() {
     }
 
     private fun sendData() {
+        binding.registerButton.isEnabled = false
         val dialogLoading = startLoadingDialog("Registrasi...", this)
         registerViewModel.registerAccount().observe(this) { result ->
             if (result != null) {
@@ -197,7 +200,18 @@ class RegisterActivity : SelatActivity() {
                     is Resource.Loading<*> -> {
                     }
                     is Resource.Success<*> -> {
-                        registerViewModel.logoutForLogin().observe(this) {
+                        if (BuildConfig.SUPABASE_AUTH_ENABLED) {
+                            lifecycleScope.launch {
+                                val authState = registerViewModel.authenticationState()
+                                dialogLoading.dismiss()
+                                if (authState is com.ppm.selat.core.domain.model.AuthenticationState.Authenticated) {
+                                    startActivity(Intent(this@RegisterActivity, com.ppm.selat.migration.SupabaseAccountActivity::class.java))
+                                    finishAffinity()
+                                } else {
+                                    showFinishCustomAlert()
+                                }
+                            }
+                        } else registerViewModel.logoutForLogin().observe(this) {
                                 resultD ->
                             if (resultD != null) {
                                 when (resultD) {
@@ -216,6 +230,7 @@ class RegisterActivity : SelatActivity() {
                     }
                     is Resource.Error<*> -> {
                         dialogLoading.dismiss()
+                        binding.registerButton.isEnabled = true
                         onSnackError(result.message.toString(), binding.root, applicationContext)
                     }
                 }
@@ -315,6 +330,10 @@ class RegisterActivity : SelatActivity() {
         val customDialog = AlertDialog.Builder(this).setView(dialogView).create()
         customDialog.window?.decorView?.setBackgroundResource(R.drawable.bg_dialog_border)
         val btDismiss = dialogView.findViewById<TextView>(R.id.ok_button)
+        val message = dialogView.findViewById<TextView>(R.id.registerMessage)
+        if (BuildConfig.SUPABASE_AUTH_ENABLED) {
+            message.text = "Registrasi berhasil. Periksa email untuk memverifikasi akun sebelum masuk."
+        }
         customDialog.window?.setLayout(850, WindowManager.LayoutParams.WRAP_CONTENT)
         customDialog.setCanceledOnTouchOutside(false)
         customDialog.setCancelable(false)

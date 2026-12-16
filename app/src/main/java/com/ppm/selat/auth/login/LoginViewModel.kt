@@ -5,6 +5,7 @@ import androidx.lifecycle.*
 import com.ppm.selat.core.domain.model.LoginData
 import com.ppm.selat.core.domain.usecase.AuthUseCase
 import com.ppm.selat.core.utils.AESEncryption
+import com.ppm.selat.BuildConfig
 import com.ppm.selat.core.utils.getDeviceName
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.text.SimpleDateFormat
@@ -25,7 +26,8 @@ class LoginViewModel(private val authUseCase: AuthUseCase) : ViewModel() {
         authUseCase.signIn(
             LoginData(
                 email = emailFlow.value,
-                password = AESEncryption.encrypt(passwordFlow.value)!!,
+                password = if (BuildConfig.SUPABASE_AUTH_ENABLED) passwordFlow.value
+                else AESEncryption.encrypt(passwordFlow.value)!!,
                 deviceData = getDeviceName() ?: "Unknown Device",
                 lastLogin = getDate(),
             )

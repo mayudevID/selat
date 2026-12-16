@@ -8,6 +8,24 @@ plugins {
     alias(libs.plugins.kotlin.kapt)
 }
 
+def supabaseLocalProperties = new Properties()
+def supabaseLocalPropertiesFile = rootProject.file("local.properties")
+if (supabaseLocalPropertiesFile.exists()) {
+    supabaseLocalPropertiesFile.withInputStream { supabaseLocalProperties.load(it) }
+}
+def supabaseBuildValue = { String name ->
+    providers.gradleProperty(name).orNull ?:
+        providers.environmentVariable(name).orNull ?:
+        supabaseLocalProperties.getProperty(name, "")
+}
+def supabaseAuthBuildValue = supabaseBuildValue("SUPABASE_AUTH_ENABLED").toBoolean()
+if (supabaseAuthBuildValue && (!supabaseBuildValue("SUPABASE_URL") || !supabaseBuildValue("SUPABASE_PUBLISHABLE_KEY"))) {
+    throw new GradleException("SUPABASE_AUTH_ENABLED requires SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY from local.properties, Gradle properties, or environment variables.")
+}
+def buildConfigString = { String value ->
+    '"' + value.replace('\\', '\\\\').replace('"', '\\"').replace('\n', '') + '"'
+}
+
 android {
     compileSdk 36
 
@@ -18,11 +36,15 @@ android {
 
     defaultConfig {
         applicationId "com.ppm.selat"
-        minSdk 21
+        minSdk 26
         targetSdk 36
+        manifestPlaceholders = [supabaseAuthEnabled: supabaseAuthBuildValue.toString()]
         versionCode 3
         versionName "1.0.5"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField "String", "SUPABASE_URL", buildConfigString(supabaseBuildValue("SUPABASE_URL"))
+        buildConfigField "String", "SUPABASE_PUBLISHABLE_KEY", buildConfigString(supabaseBuildValue("SUPABASE_PUBLISHABLE_KEY"))
+        buildConfigField "boolean", "SUPABASE_AUTH_ENABLED", supabaseAuthBuildValue.toString()
     }
 
     buildTypes {
@@ -35,6 +57,7 @@ android {
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
+        coreLibraryDesugaringEnabled true
     }
 
     kotlin {
@@ -54,6 +77,7 @@ secrets {
 dependencies {
     implementation project(":core")
     implementation fileTree(dir: 'libs', include: ['*.jar'])
+    coreLibraryDesugaring libs.desugar.jdk.libs
 
     implementation libs.play.services.maps
     implementation libs.androidx.core.ktx

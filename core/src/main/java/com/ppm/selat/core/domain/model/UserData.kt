@@ -9,4 +9,5 @@ data class UserData(
     val address: String? = null,
     val photoUrl: String? = null,
     val phone: String? = null,
+    val pendingEmail: String? = null,
 )

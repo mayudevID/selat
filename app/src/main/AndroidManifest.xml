@@ -210,6 +210,14 @@
             tools:ignore="LockedOrientationActivity"
             android:name=".auth.login.LoginActivity"
             android:exported="false" />
+        <activity android:name=".migration.SupabaseAccountActivity" android:enabled="${supabaseAuthEnabled}" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="com.ppm.selat" android:host="auth-callback" />
+            </intent-filter>
+        </activity>
         <activity
             android:screenOrientation="portrait"
             tools:ignore="LockedOrientationActivity"

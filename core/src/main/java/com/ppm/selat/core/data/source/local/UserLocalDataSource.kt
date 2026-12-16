@@ -75,13 +75,14 @@ class UserLocalDataSource(private val sharedPreferences: SharedPreferences) {
         val address: String? = null,
         val photoUrl: String? = null,
         val phone: String? = null,
+        val pendingEmail: String? = null,
     ) {
-        fun toDomain() = UserData(id, name, placeDateOfBirth, email, job, address, photoUrl, phone)
+        fun toDomain() = UserData(id, name, placeDateOfBirth, email, job, address, photoUrl, phone, pendingEmail)
 
         companion object {
             fun from(user: UserData) = UserDataStorage(
                 user.id, user.name, user.placeDateOfBirth, user.email,
-                user.job, user.address, user.photoUrl, user.phone
+                user.job, user.address, user.photoUrl, user.phone, user.pendingEmail
             )
         }
     }

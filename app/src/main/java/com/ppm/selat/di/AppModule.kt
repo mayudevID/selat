@@ -1,10 +1,12 @@
 package com.ppm.selat.di
 
+import com.ppm.selat.BuildConfig
 import com.ppm.selat.auth.login.LoginViewModel
 import com.ppm.selat.auth.register.RegisterViewModel
 import com.ppm.selat.auth.reset_password.ResetPasswordViewModel
 import com.ppm.selat.change_password.ChangePasswordViewModel
 import com.ppm.selat.core.domain.usecase.*
+import com.ppm.selat.core.data.source.remote.supabase.SupabaseClientSettings
 import com.ppm.selat.detail_car.DetailCarViewModel
 import com.ppm.selat.detail_profile.DetailProfileViewModel
 import com.ppm.selat.edit_profile.EditProfileViewModel
@@ -27,6 +29,16 @@ val useCaseModule = module {
     factory<CarUseCase> { CarInteractor(get()) }
     factory<PaymentUseCase> { PaymentInteractor(get()) }
     factory<RegionUseCase> { RegionInteractor(get()) }
+}
+
+val supabaseConfigurationModule = module {
+    single {
+        SupabaseClientSettings(
+            url = BuildConfig.SUPABASE_URL,
+            publishableKey = BuildConfig.SUPABASE_PUBLISHABLE_KEY,
+            isDebugBuild = BuildConfig.DEBUG,
+        )
+    }
 }
 
 val viewModelModule = module {

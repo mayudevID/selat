@@ -5,7 +5,11 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreSettings
 import com.google.firebase.storage.FirebaseStorage
+import com.ppm.selat.core.data.source.remote.supabase.SupabaseClientProvider
+import com.ppm.selat.core.data.source.remote.supabase.SupabaseClientSettings
 import com.ppm.selat.core.data.AuthRepository
+import com.ppm.selat.core.BuildConfig
+import com.ppm.selat.core.data.SupabaseAuthRepository
 import com.ppm.selat.core.data.CarRepository
 import com.ppm.selat.core.data.PaymentRepository
 import com.ppm.selat.core.data.RegionRepository
@@ -30,6 +34,12 @@ val databaseModule = module {
 }
 
 val networkModule = module {
+    single {
+        SupabaseClientProvider.create(
+            get<SupabaseClientSettings>(),
+            androidContext().getSharedPreferences("SUPABASE_SESSION", Context.MODE_PRIVATE),
+        )
+    }
     single { FirebaseAuth.getInstance() }
     single {
         FirebaseFirestore.getInstance().also { firestore ->
@@ -65,13 +75,11 @@ val repositoryModule = module {
     single { RegionDataSource(get()) }
 
     single<IAuthRepository> {
-        AuthRepository(
-            get(),
-            get(),
-            get(),
-            get(),
-            get(),
-        )
+        if (BuildConfig.SUPABASE_AUTH_ENABLED) {
+            SupabaseAuthRepository(get(), androidContext())
+        } else {
+            AuthRepository(get(), get(), get(), get(), get())
+        }
     }
 
     single<ICarRepository> {

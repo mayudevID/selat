@@ -2,8 +2,10 @@
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="sharedpref" path="APP_DATA.xml" />
+        <exclude domain="sharedpref" path="SUPABASE_SESSION.xml" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="APP_DATA.xml" />
+        <exclude domain="sharedpref" path="SUPABASE_SESSION.xml" />
     </device-transfer>
 </data-extraction-rules>

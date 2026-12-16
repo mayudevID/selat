@@ -13,11 +13,13 @@ import com.ppm.selat.core.data.source.remote.network.FirebaseResponse
 import com.ppm.selat.core.domain.model.LoginData
 import com.ppm.selat.core.domain.model.RegisterData
 import com.ppm.selat.core.domain.model.UserData
+import com.ppm.selat.core.domain.model.AuthenticationState
 import com.ppm.selat.core.domain.repository.IAuthRepository
 import com.ppm.selat.core.utils.TypeDataEdit
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 
 class AuthRepository(
     private val authDataSource: AuthDataSource,
@@ -242,6 +244,10 @@ class AuthRepository(
         }
     }
 
+    override fun downloadAvatar(): Flow<Resource<ByteArray>> = flow {
+        emit(Resource.Error("Avatar private hanya tersedia pada Supabase migration environment."))
+    }
+
     override fun saveNewUserData(user: UserData): Flow<Resource<Boolean>> {
         return flow {
             emit(Resource.Loading())
@@ -274,6 +280,19 @@ class AuthRepository(
                 is FirebaseResponse.Empty -> emit(Resource.Error("Operasi tidak menghasilkan respons"))
             }
         }
+    }
+
+    override fun updatePassword(password: String): Flow<Resource<Boolean>> = flow {
+        emit(Resource.Loading())
+        when (val result = authDataSource.updatePassword(password).first()) {
+            is FirebaseResponse.Success -> emit(Resource.Success(true))
+            is FirebaseResponse.Error -> emit(Resource.Error(result.errorMessage))
+            is FirebaseResponse.Empty -> emit(Resource.Error("Sesi pengguna tidak tersedia"))
+        }
+    }
+
+    override fun processAuthCallback(code: String): Flow<Resource<Boolean>> = flow {
+        emit(Resource.Error("Callback Supabase hanya berlaku pada migration environment."))
     }
 
     override fun getPIN(): Flow<Resource<String>> {
@@ -332,5 +351,13 @@ class AuthRepository(
 
     override fun observeUser() = userLocalDataSource.getDataStream()
 
-    override fun observeAuthentication() = authDataSource.isUserSigned()
+    override fun retrieveProfile(): Flow<Resource<UserData>> = flow {
+        emit(Resource.Success(userLocalDataSource.getSingleUserData()))
+    }
+
+    override fun observeAuthentication() = authDataSource.userId.map { it != null }
+
+    override fun observeAuthenticationState() = authDataSource.userId.map { userId ->
+        userId?.let(AuthenticationState::Authenticated) ?: AuthenticationState.Unauthenticated
+    }
 }

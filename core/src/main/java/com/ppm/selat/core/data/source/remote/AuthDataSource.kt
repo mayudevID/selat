@@ -9,10 +9,20 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.tasks.await
 
 
 class AuthDataSource (private val firebaseAuth: FirebaseAuth){
+    private val mutableUserId = MutableStateFlow(firebaseAuth.currentUser?.uid)
+    val userId: StateFlow<String?> = mutableUserId.asStateFlow()
+    private val authListener = FirebaseAuth.AuthStateListener { auth ->
+        mutableUserId.value = auth.currentUser?.uid
+    }
+
+    init { firebaseAuth.addAuthStateListener(authListener) }
     private fun userMessage(errorCode: String): String = when {
         errorCode.contains("INVALID_EMAIL", ignoreCase = true) -> "Format email tidak valid."
         errorCode.contains("EMAIL_ALREADY_IN_USE", ignoreCase = true) -> "Email sudah terdaftar."
@@ -89,6 +99,21 @@ class AuthDataSource (private val firebaseAuth: FirebaseAuth){
             } catch (e: FirebaseException) {
                 emit(FirebaseResponse.Error("Autentikasi gagal. Silakan coba lagi."))
             }
+        }
+    }
+
+    suspend fun updatePassword(password: String): Flow<FirebaseResponse<Boolean>> = flow {
+        try {
+            val user = firebaseAuth.currentUser
+                ?: throw IllegalStateException("Sesi pengguna tidak tersedia")
+            user.updatePassword(password).await()
+            emit(FirebaseResponse.Success(true))
+        } catch (e: FirebaseAuthException) {
+            emit(FirebaseResponse.Error(userMessage(e.errorCode)))
+        } catch (e: FirebaseException) {
+            emit(FirebaseResponse.Error("Autentikasi gagal. Silakan coba lagi."))
+        } catch (e: IllegalStateException) {
+            emit(FirebaseResponse.Error("Sesi pengguna tidak tersedia"))
         }
     }
 
