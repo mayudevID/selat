@@ -255,3 +255,7 @@ Jangan mulai Phase 5 sampai Auth/Profile API suite, local RLS/Storage tests, cal
 Rekomendasi Conventional Commit saat pengguna melakukan commit:
 
 `feat: migrate authentication and user profiles to Supabase`
+
+## Phase 4.1 reference
+
+Phase 4.1 follow-up remediation and current acceptance evidence are recorded in [PHASE_4_1_AUTH_REMEDIATION_REPORT.md](PHASE_4_1_AUTH_REMEDIATION_REPORT.md). The implementation record above remains historical and its prior CI/API results are not replaced by the new status.

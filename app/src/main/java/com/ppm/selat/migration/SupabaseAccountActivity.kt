@@ -8,6 +8,7 @@ import com.google.android.material.snackbar.Snackbar
 import com.ppm.selat.SelatActivity
 import com.ppm.selat.auth.login.LoginActivity
 import com.ppm.selat.core.domain.model.TypeDataEdit
+import com.ppm.selat.core.domain.model.ProfileUpdate
 import com.ppm.selat.core.domain.model.AuthenticationState
 import com.ppm.selat.core.domain.result.Resource
 import com.ppm.selat.databinding.ActivitySupabaseAccountBinding
@@ -67,6 +68,7 @@ class SupabaseAccountActivity : SelatActivity() {
             if (!user.photoUrl.isNullOrBlank() && user.photoUrl != loadedAvatarPath) loadAvatar()
         }
         binding.avatarButton.setOnClickListener { photoPicker.launch("image/*") }
+        binding.retryAvatarButton.setOnClickListener { loadAvatar(force = true) }
         binding.retryProfileButton.setOnClickListener {
             binding.retryProfileButton.isEnabled = false
             viewModel.retrieveProfile().observe(this) { result ->
@@ -91,6 +93,7 @@ class SupabaseAccountActivity : SelatActivity() {
                 is AuthenticationState.Authenticated, AuthenticationState.PasswordRecovery -> {
                     authenticationGateHandled = true
                     redirectingToLogin = false
+                    applyRecoveryMode(state == AuthenticationState.PasswordRecovery)
                 }
                 is AuthenticationState.SessionError -> {
                     if (!authenticationGateHandled) {
@@ -127,8 +130,9 @@ class SupabaseAccountActivity : SelatActivity() {
         if (code == handledCallbackCode) return
         handledCallbackCode = code
         callbackPending = true
+        val recoveryFlow = uri.getQueryParameter("type") == "recovery"
         callbackIntent.data = null
-        viewModel.processAuthCallback(code).observe(this) { result ->
+        viewModel.processAuthCallback(code, recoveryFlow).observe(this) { result ->
             when (result) {
                 is Resource.Loading -> Unit
                 is Resource.Success -> {
@@ -145,16 +149,18 @@ class SupabaseAccountActivity : SelatActivity() {
         }
     }
 
-    private fun loadAvatar() {
+    private fun loadAvatar(force: Boolean = false) {
         val ownerId = viewModel.userDataStream.value?.id ?: return
         val path = viewModel.userDataStream.value?.photoUrl ?: return
-        if (path == loadedAvatarPath) return
-        loadedAvatarPath = path
+        if (!force && path == loadedAvatarPath) return
         viewModel.downloadAvatar().observe(this) { result ->
             val current = viewModel.userDataStream.value
             if (result is Resource.Success && current?.id == ownerId && profileOwnerId == ownerId && current.photoUrl == path) {
                 result.data?.let { bytes ->
-                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.let(binding.avatarImage::setImageBitmap)
+                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.let {
+                        binding.avatarImage.setImageBitmap(it)
+                        loadedAvatarPath = path
+                    }
                 }
             }
         }
@@ -162,21 +168,33 @@ class SupabaseAccountActivity : SelatActivity() {
 
     private fun saveProfile() {
         binding.saveButton.isEnabled = false
-        viewModel.updateProfile(TypeDataEdit.NAME, binding.nameInput.text.toString()).observe(this) { result ->
+        viewModel.updateProfile(ProfileUpdate(binding.nameInput.text.toString(), binding.phoneInput.text.toString())).observe(this) { result ->
             when (result) {
                 is Resource.Loading -> Unit
-                is Resource.Success -> viewModel.updateProfile(TypeDataEdit.PHONE, binding.phoneInput.text.toString()).observe(this) { phoneResult ->
-                    when (phoneResult) {
-                        is Resource.Loading -> Unit
-                        is Resource.Success -> {
-                            binding.saveButton.isEnabled = true
-                            Snackbar.make(binding.root, "Profil tersimpan", Snackbar.LENGTH_SHORT).show()
-                        }
-                        is Resource.Error -> showFailure(phoneResult.message)
-                    }
+                is Resource.Success -> {
+                    binding.saveButton.isEnabled = true
+                    Snackbar.make(binding.root, "Profil tersimpan", Snackbar.LENGTH_SHORT).show()
                 }
                 is Resource.Error -> showFailure(result.message)
             }
+        }
+    }
+
+    private fun applyRecoveryMode(recoveryOnly: Boolean) {
+        val visibility = if (recoveryOnly) android.view.View.GONE else android.view.View.VISIBLE
+        binding.avatarButton.visibility = visibility
+        binding.retryAvatarButton.visibility = visibility
+        binding.emailInput.visibility = visibility
+        binding.emailButton.visibility = visibility
+        binding.nameInput.visibility = visibility
+        binding.phoneInput.visibility = visibility
+        binding.saveButton.visibility = visibility
+        binding.passwordInput.visibility = android.view.View.VISIBLE
+        binding.confirmPasswordInput.visibility = android.view.View.VISIBLE
+        binding.passwordButton.visibility = android.view.View.VISIBLE
+        binding.logoutButton.visibility = android.view.View.VISIBLE
+        if (recoveryOnly) {
+            Snackbar.make(binding.root, "Tetapkan password baru untuk menyelesaikan pemulihan akun.", Snackbar.LENGTH_LONG).show()
         }
     }
 

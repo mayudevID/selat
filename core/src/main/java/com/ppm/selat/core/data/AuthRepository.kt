@@ -13,6 +13,7 @@ import com.ppm.selat.core.data.source.remote.network.FirebaseResponse
 import com.ppm.selat.core.domain.model.LoginData
 import com.ppm.selat.core.domain.model.RegisterData
 import com.ppm.selat.core.domain.model.UserData
+import com.ppm.selat.core.domain.model.ProfileUpdate
 import com.ppm.selat.core.domain.model.AuthenticationState
 import com.ppm.selat.core.domain.repository.IAuthRepository
 import com.ppm.selat.core.utils.TypeDataEdit
@@ -218,6 +219,10 @@ class AuthRepository(
         }
     }
 
+    override fun updateProfile(update: ProfileUpdate): Flow<Resource<Boolean>> = flow {
+        emit(Resource.Error("Pembaruan profil atomik tersedia pada backend Supabase."))
+    }
+
     override fun updatePhoto(photoUri: String): Flow<Resource<String>> = flow {
         emit(Resource.Loading())
         val uid = authDataSource.getUidUser()
@@ -291,7 +296,7 @@ class AuthRepository(
         }
     }
 
-    override fun processAuthCallback(code: String): Flow<Resource<Boolean>> = flow {
+    override fun processAuthCallback(code: String, recoveryFlow: Boolean): Flow<Resource<Boolean>> = flow {
         emit(Resource.Error("Callback Supabase hanya berlaku pada migration environment."))
     }
 

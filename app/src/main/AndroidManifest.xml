@@ -210,7 +210,7 @@
             tools:ignore="LockedOrientationActivity"
             android:name=".auth.login.LoginActivity"
             android:exported="false" />
-        <activity android:name=".migration.SupabaseAccountActivity" android:enabled="${supabaseAuthEnabled}" android:exported="true">
+        <activity android:name=".migration.SupabaseAccountActivity" android:enabled="${supabaseAuthEnabled}" android:exported="true" android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />

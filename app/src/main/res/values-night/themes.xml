@@ -15,4 +15,8 @@
         <item name="android:windowActivityTransitions">true</item>
     </style>
 
+    <style name="ThemeOverlay.SelatMigration" parent="ThemeOverlay.MaterialComponents">
+        <item name="colorOnPrimary">@color/black</item>
+    </style>
+
 </resources>

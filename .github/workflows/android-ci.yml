@@ -15,9 +15,23 @@ concurrency:
 
 jobs:
   validate:
-    name: Build, test, and lint
+    name: Build, test, and lint (${{ matrix.backend }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - backend: firebase-legacy
+            supabase-auth: 'false'
+          - backend: supabase-migration
+            supabase-auth: 'true'
+            supabase-url: http://10.0.2.2
+            supabase-key: sb_publishable_ci_dummy
+    env:
+      SUPABASE_AUTH_ENABLED: ${{ matrix.supabase-auth }}
+      SUPABASE_URL: ${{ matrix.supabase-url }}
+      SUPABASE_PUBLISHABLE_KEY: ${{ matrix.supabase-key }}
 
     steps:
       - name: Check out source
@@ -49,4 +63,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v6.5.0
 
       - name: Validate Android modules
-        run: ./gradlew --no-daemon :app:assembleDebug :app:testDebugUnitTest :core:testDebugUnitTest :app:lintDebug :core:lintDebug
+        run: ./gradlew --no-daemon :app:assembleDebug :app:assembleRelease :app:testDebugUnitTest :core:testDebugUnitTest :app:lintDebug :core:lintDebug
+
+      - name: Validate BuildConfig sources and generated types
+        run: bash scripts/validate_android_build_config.sh '${{ matrix.supabase-auth }}'

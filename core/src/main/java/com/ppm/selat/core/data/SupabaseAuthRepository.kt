@@ -10,6 +10,7 @@ import com.ppm.selat.core.domain.model.LoginData
 import com.ppm.selat.core.domain.model.RegisterData
 import com.ppm.selat.core.domain.model.TypeDataEdit
 import com.ppm.selat.core.domain.model.UserData
+import com.ppm.selat.core.domain.model.ProfileUpdate
 import com.ppm.selat.core.domain.repository.IAuthRepository
 import com.ppm.selat.core.domain.result.AppError
 import com.ppm.selat.core.domain.result.Resource
@@ -47,31 +48,45 @@ class SupabaseAuthRepository(
     private val context: Context,
 ) : IAuthRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val accountOperationGuard = AccountOperationGuard()
     private val mutableAuthState = MutableStateFlow<AuthenticationState>(AuthenticationState.Initializing)
     private val mutableUser = MutableStateFlow(UserData())
     @Volatile private var passwordRecoveryPending = false
     @Volatile private var awaitingEmailVerification = false
+    @Volatile private var callbackTransitionPending = false
+    @Volatile private var completedRecoveryUserId: String? = null
 
     init {
         scope.launch {
             client.auth.sessionStatus.collectLatest { status ->
                 when (status) {
-                    is SessionStatus.Initializing -> mutableAuthState.value = AuthenticationState.Initializing
+                    is SessionStatus.Initializing -> {
+                        accountOperationGuard.onSessionIdentityChanged(null)
+                        transitionAuthState(AuthenticationState.Initializing)
+                    }
                     is SessionStatus.NotAuthenticated -> {
-                        mutableAuthState.value = if (awaitingEmailVerification) AuthenticationState.AwaitingEmailVerification
+                        accountOperationGuard.onSessionIdentityChanged(null)
+                        transitionAuthState(if (awaitingEmailVerification) AuthenticationState.AwaitingEmailVerification
                             else AuthenticationState.Unauthenticated
+                        )
                         mutableUser.value = UserData()
                         passwordRecoveryPending = false
                     }
                     is SessionStatus.Authenticated -> {
+                        if (callbackTransitionPending) return@collectLatest
                         val userId = status.session.user?.id
                         if (userId.isNullOrBlank()) {
-                            mutableAuthState.value = AuthenticationState.SessionError(AppError.InvalidData)
+                            transitionAuthState(AuthenticationState.SessionError(AppError.InvalidData))
                             mutableUser.value = UserData()
                         } else {
+                            accountOperationGuard.onSessionIdentityChanged(userId)
                             awaitingEmailVerification = false
-                            mutableAuthState.value = if (passwordRecoveryPending || status.session.type.equals("recovery", ignoreCase = true)) AuthenticationState.PasswordRecovery
-                                else AuthenticationState.Authenticated(userId)
+                            transitionAuthState(authenticatedSessionState(
+                                userId = userId,
+                                sessionType = status.session.type,
+                                recoveryPending = passwordRecoveryPending,
+                                completedRecoveryUserId = completedRecoveryUserId,
+                            ), ownerUserId = userId)
                             loadProfile(userId)
                         }
                     }
@@ -79,7 +94,7 @@ class SupabaseAuthRepository(
                         // Keep a still-valid local identity while the SDK reports transient refresh failure.
                         val currentId = (mutableAuthState.value as? AuthenticationState.Authenticated)?.userId
                         if (currentId == null) {
-                            mutableAuthState.value = AuthenticationState.SessionError(AppError.NetworkUnavailable)
+                            transitionAuthState(AuthenticationState.SessionError(AppError.NetworkUnavailable))
                         }
                     }
                 }
@@ -97,6 +112,8 @@ class SupabaseAuthRepository(
         client.auth.awaitInitialization()
         val userId = client.auth.currentUserOrNull()?.id
             ?: throw IllegalStateException("Email belum diverifikasi atau sesi belum tersedia.")
+        accountOperationGuard.onSessionIdentityChanged(userId)
+        val lease = captureOperationLease(userId)
         val profile = try {
             fetchProfile(userId)
         } catch (cancelled: CancellationException) {
@@ -104,11 +121,9 @@ class SupabaseAuthRepository(
         } catch (_: Exception) {
             UserData(id = userId, email = client.auth.currentUserOrNull()?.email)
         }
-        if (client.auth.currentUserOrNull()?.id != userId) {
-            throw CancellationException("Account changed")
-        }
-        setUser(userId, profile, client.auth.currentUserOrNull()?.email)
-        mutableAuthState.value = AuthenticationState.Authenticated(userId)
+        ensureOperationLease(lease)
+        setUser(userId, profile, client.auth.currentUserOrNull()?.email, lease)
+        transitionAuthState(AuthenticationState.Authenticated(userId), ownerUserId = userId)
         emit(Resource.Success(true))
     }.safeAuthFlow()
 
@@ -123,16 +138,29 @@ class SupabaseAuthRepository(
         val user = client.auth.currentUserOrNull()
         if (user == null) {
             awaitingEmailVerification = true
-            mutableAuthState.value = AuthenticationState.AwaitingEmailVerification
+            transitionAuthState(AuthenticationState.AwaitingEmailVerification)
             emit(Resource.Success(true))
         } else {
             val userId = user.id
-            val currentProfile = runCatching { fetchProfile(userId) }.getOrNull()
+            accountOperationGuard.onSessionIdentityChanged(userId)
+            val lease = captureOperationLease(userId)
+            val currentProfile = try {
+                fetchProfile(userId)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            }
             if (currentProfile?.name.isNullOrBlank()) {
+                ensureOperationLease(lease)
                 updateProfileField(userId, "full_name", registerData.name.trim())
             }
-            setUser(userId, fetchProfile(userId), user.email)
-            mutableAuthState.value = AuthenticationState.Authenticated(userId)
+            ensureOperationLease(lease)
+            val profile = fetchProfile(userId)
+            ensureOperationLease(lease)
+            setUser(userId, profile, user.email, lease)
+            ensureOperationLease(lease)
+            transitionAuthState(AuthenticationState.Authenticated(userId), ownerUserId = userId)
             emit(Resource.Success(true))
         }
     }.safeAuthFlow()
@@ -141,10 +169,18 @@ class SupabaseAuthRepository(
     override fun retrieveProfile(): Flow<Resource<UserData>> = flow {
         emit(Resource.Loading())
         val userId = requireUserId()
+        val lease = captureOperationLease(userId)
         val profile = fetchProfile(userId)
-        if (client.auth.currentUserOrNull()?.id != userId) throw CancellationException("Account changed")
-        setUser(userId, profile, client.auth.currentUserOrNull()?.email)
-        emit(Resource.Success(mutableUser.value))
+        ensureOperationLease(lease)
+        val currentUser = client.auth.currentUserOrNull()
+        val ownedProfile = profile.copy(
+            id = userId,
+            email = currentUser?.email,
+            pendingEmail = currentUser?.newEmail,
+        )
+        setUser(userId, profile, currentUser?.email, lease)
+        ensureOperationLease(lease)
+        emit(Resource.Success(ownedProfile))
     }.safeAuthFlow()
     override fun observeAuthentication(): Flow<Boolean> = mutableAuthState.asStateFlow()
         .map { it is AuthenticationState.Authenticated }
@@ -153,16 +189,19 @@ class SupabaseAuthRepository(
     override fun signOut(): Flow<Resource<Boolean>> = flow {
         emit(Resource.Loading())
         client.auth.signOut()
+        accountOperationGuard.onSessionIdentityChanged(null)
         awaitingEmailVerification = false
         passwordRecoveryPending = false
+        completedRecoveryUserId = null
         mutableUser.value = UserData()
-        mutableAuthState.value = AuthenticationState.Unauthenticated
+        transitionAuthState(AuthenticationState.Unauthenticated)
         emit(Resource.Success(true))
     }.safeAuthFlow()
 
     override fun updateProfile(typeDataEdit: TypeDataEdit, data: String, pass: String): Flow<Resource<Boolean>> = flow {
         emit(Resource.Loading())
         val userId = requireUserId()
+        val lease = captureOperationLease(userId)
         when (typeDataEdit) {
             TypeDataEdit.NAME -> updateProfileField(userId, "full_name", data.trim())
             TypeDataEdit.PHONE -> updateProfileField(userId, "phone", data.trim())
@@ -174,45 +213,87 @@ class SupabaseAuthRepository(
                 updateProfileFields(userId, mapOf("birth_place" to parts[0], "birth_date" to parts[1]))
             }
             TypeDataEdit.EMAIL -> {
+                ensureOperationLease(lease)
                 client.auth.updateUser { email = data.trim() }
             }
         }
+        ensureOperationLease(lease)
         val profile = fetchProfile(userId)
-        if (client.auth.currentUserOrNull()?.id != userId) throw CancellationException("Account changed")
-        setUser(userId, profile, client.auth.currentUserOrNull()?.email)
+        ensureOperationLease(lease)
+        setUser(userId, profile, client.auth.currentUserOrNull()?.email, lease)
+        emit(Resource.Success(true))
+    }.safeAuthFlow()
+
+    override fun updateProfile(update: ProfileUpdate): Flow<Resource<Boolean>> = flow {
+        emit(Resource.Loading())
+        val userId = requireUserId()
+        val lease = captureOperationLease(userId)
+        updateProfileFields(userId, profilePatchColumns(update))
+        ensureOperationLease(lease)
+        val profile = fetchProfile(userId)
+        ensureOperationLease(lease)
+        setUser(userId, profile, client.auth.currentUserOrNull()?.email, lease)
         emit(Resource.Success(true))
     }.safeAuthFlow()
 
     override fun updatePhoto(photoUri: String): Flow<Resource<String>> = flow {
         emit(Resource.Loading())
         val userId = requireUserId()
+        val lease = captureOperationLease(userId)
         val uri = Uri.parse(photoUri)
         val mime = context.contentResolver.getType(uri)?.lowercase()
         if (mime !in setOf("image/jpeg", "image/png", "image/webp")) {
             throw IllegalArgumentException("Gunakan gambar JPEG, PNG, atau WebP.")
         }
         val webp = withContext(Dispatchers.IO) { prepareAvatar(uri) }
+        ensureOperationLease(lease)
         val bucket = client.storage.from("avatars")
         val newPath = "$userId/${java.util.UUID.randomUUID()}.webp"
         val oldPath = fetchProfile(userId).photoUrl
+        ensureOperationLease(lease)
         bucket.upload(newPath, webp) {
             upsert = false
             contentType = io.ktor.http.ContentType("image", "webp")
         }
         try {
+            ensureOperationLease(lease)
             updateAvatarReference(userId, oldPath, newPath)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
-            val referenced = runCatching { fetchProfile(userId).photoUrl == newPath }.getOrDefault(true)
-            if (!referenced) runCatching { bucket.delete(listOf(newPath)) }
+            val referenced = try {
+                ensureOperationLease(lease)
+                fetchProfile(userId).photoUrl == newPath
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                true // An ambiguous read must preserve the candidate object.
+            }
+            if (!referenced) {
+                try {
+                    ensureOperationLease(lease)
+                    bucket.delete(listOf(newPath))
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    // Orphan cleanup is best effort; the profile reference remains authoritative.
+                }
+            }
             throw error
         }
+        ensureOperationLease(lease)
         val profile = fetchProfile(userId)
-        if (client.auth.currentUserOrNull()?.id != userId) throw CancellationException("Account changed")
-        setUser(userId, profile, client.auth.currentUserOrNull()?.email)
+        ensureOperationLease(lease)
+        setUser(userId, profile, client.auth.currentUserOrNull()?.email, lease)
         if (!oldPath.isNullOrBlank() && oldPath.startsWith("$userId/") && oldPath != newPath) {
-            runCatching { bucket.delete(listOf(oldPath)) }
+            try {
+                ensureOperationLease(lease)
+                bucket.delete(listOf(oldPath))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // Keep the new reference; stale objects can be cleaned later through Storage API.
+            }
         }
         emit(Resource.Success(newPath))
     }.safeAuthFlow()
@@ -220,11 +301,12 @@ class SupabaseAuthRepository(
     override fun downloadAvatar(): Flow<Resource<ByteArray>> = flow {
         emit(Resource.Loading())
         val userId = requireUserId()
+        val lease = captureOperationLease(userId)
         val path = fetchProfile(userId).photoUrl
             ?: throw NoSuchElementException("Foto profil belum tersedia.")
         if (!path.startsWith("$userId/")) throw IllegalStateException("Avatar ownership mismatch")
         val image = client.storage.from("avatars").downloadAuthenticated(path)
-        if (client.auth.currentUserOrNull()?.id != userId) throw CancellationException("Account changed")
+        ensureOperationLease(lease)
         emit(Resource.Success(image))
     }.safeAuthFlow()
 
@@ -240,23 +322,43 @@ class SupabaseAuthRepository(
 
     override fun updatePassword(password: String): Flow<Resource<Boolean>> = flow {
         emit(Resource.Loading())
-        requireUserId()
+        val userId = requireUserId()
+        val lease = captureOperationLease(userId)
+        ensureOperationLease(lease)
         client.auth.updateUser { this.password = password }
+        ensureOperationLease(lease)
         passwordRecoveryPending = false
+        val activeUserId = client.auth.currentUserOrNull()?.id ?: throw IllegalStateException("Sesi pengguna tidak tersedia.")
+        completedRecoveryUserId = userId
+        transitionAuthState(AuthenticationState.Authenticated(activeUserId), ownerUserId = userId)
         emit(Resource.Success(true))
     }.safeAuthFlow()
 
-    override fun processAuthCallback(code: String): Flow<Resource<Boolean>> = flow {
+    override fun processAuthCallback(code: String, recoveryFlow: Boolean): Flow<Resource<Boolean>> = flow {
         emit(Resource.Loading())
         if (code.isBlank() || code.length > 4096) throw IllegalArgumentException("Callback tidak valid.")
-        val session = client.auth.exchangeCodeForSession(code)
+        callbackTransitionPending = true
+        val session = try {
+            client.auth.exchangeCodeForSession(code)
+        } finally {
+            callbackTransitionPending = false
+        }
         val userId = session.user?.id ?: throw IllegalStateException("Sesi callback tidak valid.")
+        accountOperationGuard.onSessionIdentityChanged(userId)
+        val lease = captureOperationLease(userId)
         awaitingEmailVerification = false
-        val recovery = session.type.equals("recovery", ignoreCase = true)
+        // A URL hint can only restrict privileges; the signed Auth session type is also checked.
+        val recovery = recoveryFlow || session.type.equals("recovery", ignoreCase = true)
         passwordRecoveryPending = recovery
-        setUser(userId, fetchProfile(userId), session.user?.email)
-        mutableAuthState.value = if (recovery) AuthenticationState.PasswordRecovery
-            else AuthenticationState.Authenticated(userId)
+        completedRecoveryUserId = null
+        val profile = fetchProfile(userId)
+        ensureOperationLease(lease)
+        setUser(userId, profile, session.user?.email, lease)
+        ensureOperationLease(lease)
+        transitionAuthState(
+            if (recovery) AuthenticationState.PasswordRecovery else AuthenticationState.Authenticated(userId),
+            ownerUserId = userId,
+        )
         emit(Resource.Success(true))
     }.safeAuthFlow()
 
@@ -265,17 +367,18 @@ class SupabaseAuthRepository(
     override fun getHistoryLogin(): Flow<Resource<List<List<String>>>> = unsupported("Riwayat login belum tersedia di migration environment.")
 
     private suspend fun loadProfile(userId: String) {
+        val lease = captureOperationLease(userId) ?: return
         try {
             val dto = fetchProfile(userId)
-            if (client.auth.currentUserOrNull()?.id == userId) {
-                setUser(userId, dto, client.auth.currentUserOrNull()?.email)
+            if (ownsOperationLease(lease)) {
+                setUser(userId, dto, client.auth.currentUserOrNull()?.email, lease)
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
             // Authentication stays valid; the profile screen can retry without reusing another account's cache.
             val currentUser = client.auth.currentUserOrNull()
-            if (currentUser?.id == userId) {
+            if (currentUser?.id == userId && ownsOperationLease(lease)) {
                 mutableUser.value = UserData(id = userId, email = currentUser.email)
             }
         }
@@ -319,6 +422,16 @@ class SupabaseAuthRepository(
     private suspend fun requireUserId(): String = client.auth.currentUserOrNull()?.id
         ?: throw IllegalStateException("Sesi pengguna tidak tersedia.")
 
+    private fun captureOperationLease(userId: String): AccountOperationGuard.Lease =
+        accountOperationGuard.capture(userId) ?: throw CancellationException("Account changed")
+
+    private fun ownsOperationLease(lease: AccountOperationGuard.Lease): Boolean =
+        accountOperationGuard.stillOwns(lease, client.auth.currentUserOrNull()?.id)
+
+    private fun ensureOperationLease(lease: AccountOperationGuard.Lease) {
+        if (!ownsOperationLease(lease)) throw CancellationException("Account changed")
+    }
+
     private fun compressAvatar(bitmap: Bitmap): ByteArray {
         var quality = 88
         var result: ByteArray
@@ -355,14 +468,24 @@ class SupabaseAuthRepository(
         return try { compressAvatar(bitmap) } finally { bitmap.recycle() }
     }
 
-    private suspend fun setUser(userId: String, profile: UserData, email: String?) {
-        if (client.auth.currentUserOrNull()?.id != userId) return
+    private fun setUser(
+        userId: String,
+        profile: UserData,
+        email: String?,
+        lease: AccountOperationGuard.Lease? = null,
+    ) {
+        if (client.auth.currentUserOrNull()?.id != userId || (lease != null && !ownsOperationLease(lease))) return
         val owned = profile.copy(
             id = userId,
             email = email,
             pendingEmail = client.auth.currentUserOrNull()?.newEmail,
         )
         mutableUser.value = owned
+    }
+
+    private fun transitionAuthState(state: AuthenticationState, ownerUserId: String? = null) {
+        if (ownerUserId != null && client.auth.currentUserOrNull()?.id != ownerUserId) return
+        mutableAuthState.value = state
     }
 
     private fun <T> unsupported(message: String): Flow<Resource<T>> = flow {

@@ -2,6 +2,8 @@
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:background="?attr/colorSurface"
+    android:theme="@style/ThemeOverlay.SelatMigration"
     android:fillViewport="true">
 
     <LinearLayout
@@ -31,6 +33,12 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="Pilih foto profil" />
+
+        <Button
+            android:id="@+id/retryAvatarButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Muat ulang foto profil" />
 
         <TextView
             android:id="@+id/emailText"

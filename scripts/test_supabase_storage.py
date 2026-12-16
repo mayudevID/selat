@@ -16,6 +16,8 @@ import zlib
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 
+assertion_count = 0
+
 
 def png_pixel(red: int, green: int, blue: int) -> bytes:
     """Build a valid 1x1 RGBA PNG fixture without third-party packages."""
@@ -100,8 +102,10 @@ class Api:
 
 
 def require(condition: bool, message: str) -> None:
+    global assertion_count
     if not condition:
         raise AssertionError(message)
+    assertion_count += 1
     print(f"PASS {message}")
 
 
@@ -239,6 +243,7 @@ def main() -> int:
             if primary_error is None:
                 raise
             print(f"WARNING local fixture cleanup failed: {cleanup_error}", file=sys.stderr)
+    print(f"PASS Storage API integration assertions: {assertion_count}")
     return 0
 
 

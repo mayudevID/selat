@@ -7,6 +7,7 @@ on:
       - 'supabase/**'
       - 'scripts/test_supabase_storage.py'
       - 'scripts/test_supabase_auth_profile.py'
+      - 'scripts/validate_android_build_config.sh'
       - '.github/workflows/supabase-ci.yml'
   pull_request:
     branches: [main]
@@ -14,6 +15,7 @@ on:
       - 'supabase/**'
       - 'scripts/test_supabase_storage.py'
       - 'scripts/test_supabase_auth_profile.py'
+      - 'scripts/validate_android_build_config.sh'
       - '.github/workflows/supabase-ci.yml'
 
 permissions:
@@ -33,7 +35,14 @@ jobs:
         with:
           version: 3.6.0
       - name: Start local Supabase
-        run: supabase start
+        run: |
+          start_log="$(mktemp)"
+          if ! supabase start > "$start_log" 2>&1; then
+            rm -f "$start_log"
+            echo "Local Supabase failed to start; startup output was suppressed to protect generated credentials." >&2
+            exit 1
+          fi
+          rm -f "$start_log"
       - name: Apply migrations and deterministic seed
         run: supabase db reset
       - name: Lint application database schema
@@ -57,6 +66,7 @@ jobs:
           set -a
           . "$env_file"
           set +a
+          test -n "$MAILPIT_URL"
           python3 scripts/test_supabase_auth_profile.py
       - name: Stop local Supabase
         if: always()

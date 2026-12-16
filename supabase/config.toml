@@ -31,6 +31,11 @@ enable_signup = true
 [auth.email]
 enable_signup = true
 enable_confirmations = true
+secure_email_change = true
+
+[local_smtp]
+enabled = true
+port = 54324
 
 [storage]
 enabled = true

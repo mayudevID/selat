@@ -11,3 +11,9 @@ data class UserData(
     val phone: String? = null,
     val pendingEmail: String? = null,
 )
+
+/** Profile fields edited together from the account migration shell. */
+data class ProfileUpdate(
+    val fullName: String,
+    val phone: String,
+)
