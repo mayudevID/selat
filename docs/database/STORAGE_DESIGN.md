@@ -10,4 +10,4 @@ Path katalog `{car_id}/{image_id}.webp` di bucket `car-images`. Path avatar `{us
 
 Policy avatar membatasi baca/tulis/update/delete ke folder pertama sama dengan `auth.uid()`. Path versioned mempertahankan gambar lama sampai profile menunjuk versi baru; cleanup object yatim adalah tugas Phase 4. Katalog hanya public read; client biasa tidak punya policy write.
 
-Storage MIME/size metadata bukan validasi konten. Upload production perlu decode/validasi format, ukuran aktual dan dimensi. Test yang disiapkan memeriksa konfigurasi bucket serta policy metadata; request upload, overwrite, signed URL dan cross-user download belum teruji. URL public pada bucket katalog memang dapat diakses tanpa RLS.
+Storage MIME/size metadata bukan validasi konten. Upload production perlu decode/validasi format, ukuran aktual dan dimensi. `scripts/test_supabase_storage.py` memakai dua Auth identities dan image PNG valid untuk menguji API upload/read/update/delete, anon private access, dan proteksi katalog. Hasil runtime menunggu Supabase CI; URL public pada bucket katalog memang dapat diakses tanpa RLS.

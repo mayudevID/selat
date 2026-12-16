@@ -5,11 +5,13 @@ on:
     branches: [main]
     paths:
       - 'supabase/**'
+      - 'scripts/test_supabase_storage.py'
       - '.github/workflows/supabase-ci.yml'
   pull_request:
     branches: [main]
     paths:
       - 'supabase/**'
+      - 'scripts/test_supabase_storage.py'
       - '.github/workflows/supabase-ci.yml'
 
 permissions:
@@ -32,10 +34,19 @@ jobs:
         run: supabase start
       - name: Apply migrations and deterministic seed
         run: supabase db reset
-      - name: Lint local database
-        run: supabase db lint --local
+      - name: Lint application database schema
+        run: supabase db lint --schema public --fail-on error
       - name: Run database tests
         run: supabase test db
+      - name: Run local Storage API integration tests
+        run: |
+          env_file="$(mktemp)"
+          trap 'rm -f "$env_file"' EXIT
+          supabase status -o env --override-name api.url=SUPABASE_URL > "$env_file"
+          set -a
+          . "$env_file"
+          set +a
+          python3 scripts/test_supabase_storage.py
       - name: Stop local Supabase
         if: always()
         run: supabase stop --no-backup

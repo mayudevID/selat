@@ -1,5 +1,5 @@
 begin;
-select plan(16);
+select plan(29);
 
 insert into auth.users (id,aud,role,email,encrypted_password,email_confirmed_at,created_at,updated_at) values
  ('51000000-0000-4000-8000-000000000001','authenticated','authenticated','rls-a@selat.invalid','',now(),now(),now()),
@@ -14,6 +14,8 @@ insert into public.bookings(id,booking_number,user_id,car_unit_id,pickup_at,retu
 insert into public.payments(id,booking_id,provider,provider_transaction_id,amount,status) values
  ('62000000-0000-4000-8000-000000000001','61000000-0000-4000-8000-000000000001','fixture','rls-payment-a',450000,'pending'),
  ('62000000-0000-4000-8000-000000000002','61000000-0000-4000-8000-000000000002','fixture','rls-payment-b',450000,'pending');
+insert into public.car_images(id,car_id,storage_path,sort_order,is_primary,is_published) values
+ ('63000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001','rls-fixture/avanza.webp',0,false,true);
 
 set local role authenticated;
 select set_config('request.jwt.claim.sub','51000000-0000-4000-8000-000000000001',true);
@@ -24,14 +26,42 @@ select lives_ok($test$
   do $do$
   declare affected integer;
   begin
+    update public.profiles set full_name='User A updated' where id='51000000-0000-4000-8000-000000000001';
+    get diagnostics affected = row_count;
+    if affected <> 1 then raise exception 'own profile update affected % rows', affected; end if;
+  end
+  $do$;
+  $test$,'User A can update an allowed field on own profile');
+select lives_ok($test$
+  do $do$
+  declare affected integer;
+  begin
     update public.profiles set full_name='Changed by A' where id='51000000-0000-4000-8000-000000000002';
     get diagnostics affected = row_count;
     if affected <> 0 then raise exception 'cross-user profile update affected % rows', affected; end if;
   end
   $do$;
   $test$,'User A cannot update User B profile');
+select lives_ok($test$
+  do $do$
+  declare affected integer;
+  begin
+    update public.profiles set avatar_path='51000000-0000-4000-8000-000000000002/attacker.webp'
+      where id='51000000-0000-4000-8000-000000000002';
+    get diagnostics affected = row_count;
+    if affected <> 0 then raise exception 'cross-user avatar update affected % rows', affected; end if;
+  end
+  $do$;
+  $test$,'User A cannot update User B avatar path');
 select throws_ok($$update public.profiles set id='51000000-0000-4000-8000-000000000002' where id='51000000-0000-4000-8000-000000000001'$$,'42501',null,'profile ownership column cannot be updated');
 select throws_ok($$select count(*) from public.car_units$$,'42501',null,'authenticated cannot query internal units');
+select is((select count(*)::integer from public.bookings where id='61000000-0000-4000-8000-000000000001'),1,'User A reads own booking');
+select is((select count(*)::integer from public.bookings where id='61000000-0000-4000-8000-000000000002'),0,'User A cannot read User B booking');
+select throws_ok($$update public.bookings set status='cancelled' where id='61000000-0000-4000-8000-000000000001'$$,'42501',null,'client cannot change booking status');
+select throws_ok($$update public.cars set daily_rate=1 where id='30000000-0000-4000-8000-000000000001'$$,'42501',null,'authenticated client cannot change car price');
+select throws_ok($$insert into public.car_images(car_id,storage_path) values ('30000000-0000-4000-8000-000000000001','rls-fixture/new.webp')$$,'42501',null,'client cannot insert catalog image metadata');
+select throws_ok($$update public.car_images set is_published=false where id='63000000-0000-4000-8000-000000000001'$$,'42501',null,'client cannot update catalog image metadata');
+select throws_ok($$delete from public.car_images where id='63000000-0000-4000-8000-000000000001'$$,'42501',null,'client cannot delete catalog image metadata');
 select is((select count(*)::integer from public.payments where id='62000000-0000-4000-8000-000000000001'),1,'User A reads payment for own booking');
 select is((select count(*)::integer from public.payments where id='62000000-0000-4000-8000-000000000002'),0,'User A cannot read User B payment');
 select throws_ok($$update public.payments set amount=1,status='succeeded' where id='62000000-0000-4000-8000-000000000001'$$,'42501',null,'client cannot change payment amount or status');
@@ -44,10 +74,14 @@ select is((select full_name from public.profiles where id='51000000-0000-4000-80
 select is((select count(*)::integer from public.profiles where id='51000000-0000-4000-8000-000000000001'),0,'User B cannot read User A profile');
 select is((select count(*)::integer from public.payments where id='62000000-0000-4000-8000-000000000002'),1,'User B reads payment for own booking');
 select is((select count(*)::integer from public.payments where id='62000000-0000-4000-8000-000000000001'),0,'User B cannot read User A payment');
+select is((select count(*)::integer from public.bookings where id='61000000-0000-4000-8000-000000000002'),1,'User B reads own booking');
+select is((select count(*)::integer from public.bookings where id='61000000-0000-4000-8000-000000000001'),0,'User B cannot read User A booking');
 
 set local role anon;
 select set_config('request.jwt.claim.sub','',true);
 select throws_ok($$select * from public.profiles$$,'42501',null,'anonymous cannot read profiles');
+select is((select count(*)::integer from public.cars where id='30000000-0000-4000-8000-000000000001'),1,'anonymous can read active catalog car');
+select is((select count(*)::integer from public.cars where id='30000000-0000-4000-8000-000000000008'),0,'anonymous cannot read inactive catalog car');
 reset role;
 select * from finish();
 rollback;

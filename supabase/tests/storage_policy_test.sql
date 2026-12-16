@@ -21,16 +21,11 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub','52000000-0000-4000-8000-000000000001',true);
 select is((select count(*)::integer from storage.objects where bucket_id='avatars' and name='52000000-0000-4000-8000-000000000001/existing.webp'),1,'User A can read own avatar metadata');
 select is((select count(*)::integer from storage.objects where bucket_id='avatars' and name='52000000-0000-4000-8000-000000000002/private.webp'),0,'User A cannot read User B avatar metadata');
-select lives_ok($test$
-  do $do$
-  declare affected integer;
-  begin
-    delete from storage.objects where bucket_id='avatars' and name='52000000-0000-4000-8000-000000000002/private.webp';
-    get diagnostics affected = row_count;
-    if affected <> 0 then raise exception 'cross-user avatar delete affected % rows', affected; end if;
-  end
-  $do$;
-  $test$,'User A cannot delete User B avatar');
+select throws_ok(
+  $$delete from storage.objects where bucket_id='avatars' and name='52000000-0000-4000-8000-000000000002/private.webp'$$,
+  '42501', 'Direct deletion from storage tables is not allowed. Use the Storage API instead.',
+  'direct SQL deletion is blocked by Supabase Storage protection'
+);
 select throws_ok($$insert into storage.objects(bucket_id,name) values ('avatars','52000000-0000-4000-8000-000000000002/attack.webp')$$,'42501',null,'User A cannot upload to User B path');
 select throws_ok($$insert into storage.objects(bucket_id,name) values ('avatars','52000000-0000-4000-8000-000000000001/nested/attack.webp')$$,'42501',null,'avatar path cannot add an extra folder');
 select lives_ok($$insert into storage.objects(bucket_id,name) values ('avatars','52000000-0000-4000-8000-000000000001/new.webp')$$,'User A can create own avatar object metadata');
@@ -46,16 +41,14 @@ select lives_ok($test$
   end
   $do$;
   $test$,'User A can update own avatar metadata');
-select lives_ok($test$
-  do $do$
-  declare affected integer;
-  begin
-    delete from storage.objects where bucket_id='avatars' and name='52000000-0000-4000-8000-000000000001/new.webp';
-    get diagnostics affected = row_count;
-    if affected <> 1 then raise exception 'own avatar delete affected % rows', affected; end if;
-  end
-  $do$;
-  $test$,'User A can delete own avatar metadata');
+select ok(exists (
+  select 1
+  from pg_trigger t
+  join pg_proc p on p.oid = t.tgfoid
+  where t.tgrelid = 'storage.objects'::regclass
+    and p.proname = 'protect_delete'
+    and not t.tgisinternal
+), 'Supabase Storage delete protection remains installed');
 
 set local role anon;
 select set_config('request.jwt.claim.sub','',true);
