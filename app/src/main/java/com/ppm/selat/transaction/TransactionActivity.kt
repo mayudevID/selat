@@ -26,6 +26,7 @@ class TransactionActivity : SelatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (blockLegacyCatalogFlow()) return
         binding = ActivityTransactionBinding.inflate(layoutInflater)
         setContentView(binding.root)
 

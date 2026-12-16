@@ -72,6 +72,7 @@ class PaymentActivity : SelatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (blockLegacyCatalogFlow()) return
         binding = ActivityPaymentBinding.inflate(layoutInflater)
         setContentView(binding.root)
 

@@ -10,7 +10,6 @@ import com.ppm.selat.home.HomeActivity
 import com.ppm.selat.OnboardActivity
 import org.koin.androidx.viewmodel.ext.android.viewModel
 import com.ppm.selat.core.domain.model.AuthenticationState
-import com.ppm.selat.BuildConfig
 
 @SuppressLint("CustomSplashScreen")
 class SplashActivity : SelatActivity() {
@@ -25,10 +24,11 @@ class SplashActivity : SelatActivity() {
 
         splashViewModel.authenticationState.observe(this) { state ->
             if (state == null || state == AuthenticationState.Initializing) return@observe
-            val target = if (state is AuthenticationState.Authenticated || state == AuthenticationState.PasswordRecovery) {
-                if (BuildConfig.SUPABASE_AUTH_ENABLED) com.ppm.selat.migration.SupabaseAccountActivity::class.java
-                else HomeActivity::class.java
-            } else OnboardActivity::class.java
+            val target = when {
+                state == AuthenticationState.PasswordRecovery -> com.ppm.selat.migration.SupabaseAccountActivity::class.java
+                state is AuthenticationState.Authenticated -> HomeActivity::class.java
+                else -> OnboardActivity::class.java
+            }
             startActivity(Intent(this, target))
             finish()
         }

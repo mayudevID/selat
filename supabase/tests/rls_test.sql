@@ -1,5 +1,11 @@
 begin;
-select plan(29);
+select plan(34);
+
+insert into public.manufacturers(id,name,slug,is_active)
+values ('13000000-0000-4000-8000-000000000001','Inactive RLS Fixture','inactive-rls-fixture',false);
+insert into public.cars(id,manufacturer_id,name,slug,vehicle_type,seating_capacity,daily_rate,is_active)
+values ('33000000-0000-4000-8000-000000000001','13000000-0000-4000-8000-000000000001',
+  'Hidden Parent Car','hidden-parent-car','mpv',5,100000,true);
 
 insert into auth.users (id,aud,role,email,encrypted_password,email_confirmed_at,created_at,updated_at) values
  ('51000000-0000-4000-8000-000000000001','authenticated','authenticated','rls-a@selat.invalid','',now(),now(),now()),
@@ -15,7 +21,8 @@ insert into public.payments(id,booking_id,provider,provider_transaction_id,amoun
  ('62000000-0000-4000-8000-000000000001','61000000-0000-4000-8000-000000000001','fixture','rls-payment-a',450000,'pending'),
  ('62000000-0000-4000-8000-000000000002','61000000-0000-4000-8000-000000000002','fixture','rls-payment-b',450000,'pending');
 insert into public.car_images(id,car_id,storage_path,sort_order,is_primary,is_published) values
- ('63000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001','rls-fixture/avanza.webp',0,false,true);
+ ('63000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001','rls-fixture/avanza.webp',0,false,true),
+ ('63000000-0000-4000-8000-000000000002','30000000-0000-4000-8000-000000000001','rls-fixture/unpublished.webp',1,false,false);
 
 set local role authenticated;
 select set_config('request.jwt.claim.sub','51000000-0000-4000-8000-000000000001',true);
@@ -82,6 +89,11 @@ select set_config('request.jwt.claim.sub','',true);
 select throws_ok($$select * from public.profiles$$,'42501',null,'anonymous cannot read profiles');
 select is((select count(*)::integer from public.cars where id='30000000-0000-4000-8000-000000000001'),1,'anonymous can read active catalog car');
 select is((select count(*)::integer from public.cars where id='30000000-0000-4000-8000-000000000008'),0,'anonymous cannot read inactive catalog car');
+select is((select count(*)::integer from public.manufacturers where id='10000000-0000-4000-8000-000000000006'),0,'inactive manufacturer is hidden from anonymous catalog reads');
+select is((select count(*)::integer from public.cars where id='30000000-0000-4000-8000-000000000009'),0,'active car with inactive seeded manufacturer is hidden');
+select is((select count(*)::integer from public.cars where id='33000000-0000-4000-8000-000000000001'),0,'active car with inactive test manufacturer is hidden');
+select is((select count(*)::integer from public.car_images where id='63000000-0000-4000-8000-000000000001'),1,'published image metadata is visible');
+select is((select count(*)::integer from public.car_images where id='63000000-0000-4000-8000-000000000002'),0,'unpublished image metadata is hidden');
 reset role;
 select * from finish();
 rollback;

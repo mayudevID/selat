@@ -18,6 +18,7 @@ class LoginHistoryActivity : SelatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (blockLegacyCatalogFlow()) return
         binding = ActivityLoginHistoryBinding.inflate(layoutInflater)
         setContentView(binding.root)
 

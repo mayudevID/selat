@@ -30,6 +30,7 @@ import com.ppm.selat.profile.ProfileActivity
 import com.ppm.selat.pick_car.PickCarActivity
 import com.ppm.selat.search_car.SearchCarActivity
 import org.koin.androidx.viewmodel.ext.android.viewModel
+import com.ppm.selat.BuildConfig
 
 
 class HomeActivity : SelatActivity() {
@@ -48,6 +49,11 @@ class HomeActivity : SelatActivity() {
         setContentView(binding.root)
 
         supportActionBar?.hide()
+        if (BuildConfig.SUPABASE_AUTH_ENABLED) {
+            startActivity(Intent(this, CatalogHomeActivity::class.java))
+            finish()
+            return
+        }
         binding.searchBar.inputType = TYPE_NULL
 
         setUpAdapterInit()

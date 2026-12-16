@@ -31,6 +31,7 @@ class LocationCarActivity : SelatActivity(), OnMapReadyCallback {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (blockLegacyCatalogFlow()) return
         binding = ActivityLocationCarBinding.inflate(layoutInflater)
         setContentView(binding.root)
 

@@ -11,6 +11,7 @@ import com.ppm.selat.detail_car.DetailCarViewModel
 import com.ppm.selat.detail_profile.DetailProfileViewModel
 import com.ppm.selat.edit_profile.EditProfileViewModel
 import com.ppm.selat.home.HomeViewModel
+import com.ppm.selat.home.CatalogHomeViewModel
 import com.ppm.selat.login_history.LoginHistoryViewModel
 import com.ppm.selat.payment.PaymentViewModel
 import com.ppm.selat.payment_method.PaymentMethodViewModel
@@ -27,6 +28,9 @@ import org.koin.dsl.module
 val useCaseModule = module {
     factory<AuthUseCase> { AuthInteractor(get()) }
     factory<CarUseCase> { CarInteractor(get()) }
+    if (BuildConfig.SUPABASE_AUTH_ENABLED) {
+        factory { com.ppm.selat.core.domain.usecase.CarCatalogUseCase(get()) }
+    }
     factory<PaymentUseCase> { PaymentInteractor(get()) }
     factory<RegionUseCase> { RegionInteractor(get()) }
 }
@@ -47,6 +51,7 @@ val viewModelModule = module {
     viewModel { RegisterViewModel(get()) }
     viewModel { ResetPasswordViewModel(get()) }
     viewModel { HomeViewModel(get(), get()) }
+    if (BuildConfig.SUPABASE_AUTH_ENABLED) viewModel { CatalogHomeViewModel(get(), get()) }
     viewModel { ProfileViewModel(get()) }
     viewModel { SetPinViewModel(get()) }
     viewModel { EditProfileViewModel(get(), get()) }

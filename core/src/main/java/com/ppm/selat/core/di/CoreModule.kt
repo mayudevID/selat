@@ -10,6 +10,7 @@ import com.ppm.selat.core.data.source.remote.supabase.SupabaseClientSettings
 import com.ppm.selat.core.data.AuthRepository
 import com.ppm.selat.core.BuildConfig
 import com.ppm.selat.core.data.SupabaseAuthRepository
+import com.ppm.selat.core.data.SupabaseCarCatalogRepository
 import com.ppm.selat.core.data.CarRepository
 import com.ppm.selat.core.data.PaymentRepository
 import com.ppm.selat.core.data.RegionRepository
@@ -18,6 +19,7 @@ import com.ppm.selat.core.data.source.remote.*
 import com.ppm.selat.core.data.source.remote.network.ApiService
 import com.ppm.selat.core.domain.repository.IAuthRepository
 import com.ppm.selat.core.domain.repository.ICarRepository
+import com.ppm.selat.core.domain.repository.ICarCatalogRepository
 import com.ppm.selat.core.domain.repository.IPaymentRepository
 import com.ppm.selat.core.domain.repository.IRegionRepository
 import okhttp3.OkHttpClient
@@ -86,6 +88,10 @@ val repositoryModule = module {
         CarRepository(
             get(),
         )
+    }
+
+    if (BuildConfig.SUPABASE_AUTH_ENABLED) {
+        single<ICarCatalogRepository> { SupabaseCarCatalogRepository(get()) }
     }
 
     single<IPaymentRepository> {

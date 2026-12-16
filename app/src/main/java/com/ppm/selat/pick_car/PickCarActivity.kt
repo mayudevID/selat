@@ -34,6 +34,7 @@ class PickCarActivity : SelatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (blockLegacyCatalogFlow()) return
         binding = ActivityPickCarBinding.inflate(layoutInflater)
         setContentView(binding.root)
         supportActionBar?.hide()

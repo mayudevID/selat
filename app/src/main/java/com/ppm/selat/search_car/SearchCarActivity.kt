@@ -37,6 +37,7 @@ class SearchCarActivity : SelatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (blockLegacyCatalogFlow()) return
         binding = ActivitySearchCarBinding.inflate(layoutInflater)
         setContentView(binding.root)
 

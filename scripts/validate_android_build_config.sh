@@ -76,7 +76,10 @@ if [[ "$expected_auth" == true ]]; then
   assert_generated_config true
 
   failure_log="$(mktemp)"
-  if ./gradlew --no-daemon :app:generateDebugBuildConfig \
+  # A GitHub Actions job may export the matrix URL and key. Remove inherited
+  # values so the negative case proves fail-closed behavior in isolation.
+  if env -u SUPABASE_AUTH_ENABLED -u SUPABASE_URL -u SUPABASE_PUBLISHABLE_KEY \
+      ./gradlew --no-daemon :app:generateDebugBuildConfig \
       -PSUPABASE_AUTH_ENABLED=true -PSUPABASE_URL= -PSUPABASE_PUBLISHABLE_KEY= > "$failure_log" 2>&1; then
     rm -f "$failure_log"
     echo "Supabase enabled without URL/key unexpectedly configured" >&2

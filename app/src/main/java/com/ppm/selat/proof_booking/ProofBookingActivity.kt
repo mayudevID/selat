@@ -49,6 +49,7 @@ class ProofBookingActivity : SelatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (blockLegacyCatalogFlow()) return
         binding = ActivityProofBookingBinding.inflate(layoutInflater)
         setContentView(binding.root)
         supportActionBar?.hide()

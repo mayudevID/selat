@@ -6,6 +6,8 @@ on:
     paths:
       - 'supabase/**'
       - 'scripts/test_supabase_storage.py'
+      - 'scripts/test_supabase_catalog.py'
+      - 'scripts/seed_catalog_images.py'
       - 'scripts/test_supabase_auth_profile.py'
       - 'scripts/validate_android_build_config.sh'
       - '.github/workflows/supabase-ci.yml'
@@ -14,6 +16,8 @@ on:
     paths:
       - 'supabase/**'
       - 'scripts/test_supabase_storage.py'
+      - 'scripts/test_supabase_catalog.py'
+      - 'scripts/seed_catalog_images.py'
       - 'scripts/test_supabase_auth_profile.py'
       - 'scripts/validate_android_build_config.sh'
       - '.github/workflows/supabase-ci.yml'
@@ -68,6 +72,15 @@ jobs:
           set +a
           test -n "$MAILPIT_URL"
           python3 scripts/test_supabase_auth_profile.py
+      - name: Run read-only local catalog API integration tests
+        run: |
+          env_file="$(mktemp)"
+          trap 'rm -f "$env_file"' EXIT
+          supabase status -o env --override-name api.url=SUPABASE_URL > "$env_file"
+          set -a
+          . "$env_file"
+          set +a
+          python3 scripts/test_supabase_catalog.py
       - name: Stop local Supabase
         if: always()
         run: supabase stop --no-backup

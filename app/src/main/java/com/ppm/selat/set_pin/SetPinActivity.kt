@@ -33,6 +33,7 @@ class SetPinActivity : SelatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (blockLegacyCatalogFlow()) return
         binding = ActivitySetPinBinding.inflate(layoutInflater)
         setContentView(binding.root)
 

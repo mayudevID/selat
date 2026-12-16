@@ -205,7 +205,7 @@ class RegisterActivity : SelatActivity() {
                                 val authState = registerViewModel.authenticationState()
                                 dialogLoading.dismiss()
                                 if (authState is com.ppm.selat.core.domain.model.AuthenticationState.Authenticated) {
-                                    startActivity(Intent(this@RegisterActivity, com.ppm.selat.migration.SupabaseAccountActivity::class.java))
+                                    startActivity(Intent(this@RegisterActivity, com.ppm.selat.home.HomeActivity::class.java))
                                     finishAffinity()
                                 } else {
                                     showFinishCustomAlert()

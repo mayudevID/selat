@@ -17,7 +17,6 @@ import androidx.core.widget.doOnTextChanged
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.snackbar.Snackbar
 import com.ppm.selat.R
-import com.ppm.selat.BuildConfig
 import com.ppm.selat.auth.register.RegisterActivity
 import com.ppm.selat.auth.reset_password.ResetPasswordActivity
 import com.ppm.selat.auth.reset_password.ResetPasswordViewModel
@@ -129,9 +128,7 @@ class LoginActivity : SelatActivity() {
                                 binding.loadingLogo.visibility = View.VISIBLE
                             }
                             is Resource.Success -> {
-                                val target = if (BuildConfig.SUPABASE_AUTH_ENABLED)
-                                    com.ppm.selat.migration.SupabaseAccountActivity::class.java
-                                else HomeActivity::class.java
+                                val target = HomeActivity::class.java
                                 startActivity(Intent(this,target))
                                 finish()
                             }

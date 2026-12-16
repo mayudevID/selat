@@ -47,6 +47,7 @@ class ProfileActivity : SelatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
 
         super.onCreate(savedInstanceState)
+        if (blockLegacyCatalogFlow(com.ppm.selat.migration.SupabaseAccountActivity::class.java)) return
         binding = ActivityProfileBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
