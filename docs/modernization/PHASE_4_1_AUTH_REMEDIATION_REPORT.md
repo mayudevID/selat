@@ -1,5 +1,41 @@
 # Phase 4.1 — Authentication Remediation & Final Validation
 
+## Targeted Follow-up — Secure Email Change Callback (16 Desember 2026)
+
+### Root cause dan perilaku Auth
+
+`SupabaseAccountActivity.handleAuthCallback()` sebelumnya menolak setiap URI yang memiliki fragment sebelum membaca parameter callback. Supabase Auth memakai fragment untuk metadata callback email-change (`type=email_change`, dan pada respons tertentu token di fragment). Karena itu callback konfirmasi yang sah langsung dianggap sebagai tautan tidak valid. SDK aplikasi tetap menggunakan PKCE; hanya `code` dari query yang boleh ditukar melalui `exchangeCodeForSession()`.
+
+Secure email change mengirim konfirmasi ke alamat lama dan alamat baru. Verifikasi lokal melalui Auth API membuktikan bahwa tautan pertama diterima, identitas email lama dan sesi login tetap valid, lalu identitas berubah ke email baru setelah tautan kedua. Callback informational email-change kini memicu refresh sesi SDK dan pemuatan ulang profile; aplikasi tidak menggunakan token fragment dan tidak menandai langkah pertama sebagai kegagalan atau logout.
+
+### Perubahan
+
+- Menambahkan parser callback dengan allowlist scheme, host, dan path; menerima PKCE code query, informasi email-change, serta error query/fragment. Token access/refresh fragment tidak pernah diperlakukan sebagai sesi.
+- Menambahkan refresh Auth identity berbasis Supabase session refresh dan mengambil ulang profile dari server.
+- Memperjelas instruksi perubahan email: konfirmasi tautan dari alamat lama dan baru.
+- Menambahkan unit regression callback dan assertion Auth API bahwa konfirmasi pertama menjaga identity/sesi lama sampai konfirmasi kedua.
+- `enable_confirmations = true` dan `secure_email_change = true` tetap dipertahankan.
+
+### Validasi follow-up
+
+| Pemeriksaan | Hasil |
+|---|---|
+| App/core assemble debug + release, unit tests, lint — Firebase legacy mode | PASS |
+| App/core assemble debug + release, unit tests, lint — Supabase mode | PASS; termasuk callback parser regression tests |
+| Auth/Profile API pada Supabase lokal aktif | PASS, 55 assertions: signup verification, login, profile ownership, password update/recovery, dua langkah secure email change |
+| Storage API pada Supabase lokal aktif | PASS, 18 assertions |
+| `supabase test db` | PASS, 79 assertions dalam 5 test files |
+| `supabase db lint --schema public --fail-on error` | PASS, tidak ada schema error |
+| `git diff --check`, Python syntax check | PASS |
+| `supabase db reset` | NOT RUN; stack development aktif tidak direset |
+| Emulator/device runtime, logout, session restoration, dan alur callback visual | NOT RUN; hasil build/API/unit tidak membuktikan runtime Android |
+
+### Residual risk dan kesiapan Phase 5
+
+Supabase CLI 3.6.0 mengeluarkan warning bahwa `auth.email.secure_email_change` tidak dikenali parser CLI dan diabaikan saat membaca konfigurasi. Kunci tetap dipertahankan sesuai persyaratan, dan API lokal menunjukkan perilaku konfirmasi dua alamat; namun penerapan konfigurasi ini pada stack/runtime deployment harus dipastikan sebelum production. Konfirmasi pertama tidak menutup sesi; jika refresh jaringan gagal, UI memberi tahu bahwa sinkronisasi belum selesai dan tidak mengeluarkan pengguna. Pengujian emulator serta CI pascaperubahan masih diperlukan.
+
+Status tetap **CONDITIONALLY READY FOR PHASE 5**: build, unit, lint, serta API/database lokal lulus pada follow-up ini, tetapi sign-off runtime/device dan CI pascaperubahan belum tersedia. Fase 5 dapat dimulai sesuai gate sebelumnya setelah runtime callback/session checklist dan workflow CI terpenuhi. Tidak ada implementasi Phase 5, commit, push, atau reset database.
+
 Tanggal: 16 Desember 2026  
 Repository: Selat (`main`)  
 HEAD awal: `55372831d78cb039c8f0a57ebaa6c3631b854ffc`  

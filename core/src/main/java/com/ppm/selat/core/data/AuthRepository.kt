@@ -300,6 +300,10 @@ class AuthRepository(
         emit(Resource.Error("Callback Supabase hanya berlaku pada migration environment."))
     }
 
+    override fun refreshAuthIdentity(): Flow<Resource<Boolean>> = flow {
+        emit(Resource.Error("Refresh identity hanya tersedia pada Supabase migration mode."))
+    }
+
     override fun getPIN(): Flow<Resource<String>> {
         return flow {
             emit(Resource.Loading())

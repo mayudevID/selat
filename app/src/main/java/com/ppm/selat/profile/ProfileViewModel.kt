@@ -22,5 +22,6 @@ class ProfileViewModel(private val authUseCase: AuthUseCase) : ViewModel() {
     fun updatePassword(password: String) = authUseCase.updatePassword(password).asLiveData()
     fun processAuthCallback(code: String, recoveryFlow: Boolean = false) =
         authUseCase.processAuthCallback(code, recoveryFlow).asLiveData()
+    fun refreshAuthIdentity() = authUseCase.refreshAuthIdentity().asLiveData()
     fun retrieveProfile() = authUseCase.retrieveProfile().asLiveData()
 }

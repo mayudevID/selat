@@ -113,38 +113,50 @@ class SupabaseAccountActivity : SelatActivity() {
 
     private fun handleAuthCallback(callbackIntent: Intent) {
         val uri = callbackIntent.data ?: return
-        if (uri.scheme != "com.ppm.selat" || uri.host != "auth-callback" || uri.path.orEmpty() !in setOf("", "/") || uri.fragment != null) {
-            Snackbar.make(binding.root, "Tautan autentikasi tidak valid.", Snackbar.LENGTH_LONG).show()
-            callbackIntent.data = null
-            return
-        }
-        val code = uri.getQueryParameter("code")
-        if (code.isNullOrBlank()) {
-            val callbackError = uri.getQueryParameter("error") ?: uri.getQueryParameter("error_description")
-            if (callbackError != null) {
+        callbackIntent.data = null
+        when (val callback = parseAuthCallback(uri.toString())) {
+            is AuthCallback.PkceCode -> {
+                if (callback.code == handledCallbackCode) return
+                handledCallbackCode = callback.code
+                callbackPending = true
+                viewModel.processAuthCallback(callback.code, callback.recovery).observe(this) { result ->
+                    when (result) {
+                        is Resource.Loading -> Unit
+                        is Resource.Success -> {
+                            callbackPending = false
+                            authenticationGateHandled = true
+                            Snackbar.make(binding.root, "Email berhasil diverifikasi. Anda dapat memperbarui password jika diminta.", Snackbar.LENGTH_LONG).show()
+                        }
+                        is Resource.Error -> {
+                            callbackPending = false
+                            Snackbar.make(binding.root, "Tautan kedaluwarsa atau tidak valid. Minta tautan baru.", Snackbar.LENGTH_LONG).show()
+                            redirectToLogin()
+                        }
+                    }
+                }
+            }
+            AuthCallback.EmailChangeInformation -> {
+                callbackPending = true
+                viewModel.refreshAuthIdentity().observe(this) { result ->
+                    when (result) {
+                        is Resource.Loading -> Unit
+                        is Resource.Success -> {
+                            callbackPending = false
+                            authenticationGateHandled = true
+                            Snackbar.make(binding.root, "Konfirmasi diproses. Status email diperbarui dari server.", Snackbar.LENGTH_LONG).show()
+                        }
+                        is Resource.Error -> {
+                            callbackPending = false
+                            Snackbar.make(binding.root, "Konfirmasi diterima, tetapi status email belum dapat disinkronkan. Periksa koneksi lalu buka ulang akun.", Snackbar.LENGTH_LONG).show()
+                        }
+                    }
+                }
+            }
+            is AuthCallback.Error -> {
                 Snackbar.make(binding.root, "Tautan autentikasi kedaluwarsa atau tidak valid. Minta tautan baru.", Snackbar.LENGTH_LONG).show()
             }
-            callbackIntent.data = null
-            return
-        }
-        if (code == handledCallbackCode) return
-        handledCallbackCode = code
-        callbackPending = true
-        val recoveryFlow = uri.getQueryParameter("type") == "recovery"
-        callbackIntent.data = null
-        viewModel.processAuthCallback(code, recoveryFlow).observe(this) { result ->
-            when (result) {
-                is Resource.Loading -> Unit
-                is Resource.Success -> {
-                    callbackPending = false
-                    authenticationGateHandled = true
-                    Snackbar.make(binding.root, "Email berhasil diverifikasi. Anda dapat memperbarui password jika diminta.", Snackbar.LENGTH_LONG).show()
-                }
-                is Resource.Error -> {
-                    callbackPending = false
-                    Snackbar.make(binding.root, "Tautan kedaluwarsa atau tidak valid. Minta tautan baru.", Snackbar.LENGTH_LONG).show()
-                    redirectToLogin()
-                }
+            AuthCallback.Invalid -> {
+                Snackbar.make(binding.root, "Tautan autentikasi tidak valid.", Snackbar.LENGTH_LONG).show()
             }
         }
     }
@@ -260,7 +272,7 @@ class SupabaseAccountActivity : SelatActivity() {
                 is Resource.Loading -> Unit
                 is Resource.Success -> {
                     binding.emailButton.isEnabled = true
-                    Snackbar.make(binding.root, "Permintaan perubahan dikirim. Email terverifikasi tidak berubah sampai konfirmasi selesai.", Snackbar.LENGTH_LONG).show()
+                    Snackbar.make(binding.root, "Permintaan dikirim. Konfirmasi tautan dari alamat email lama dan alamat email baru untuk menyelesaikan perubahan.", Snackbar.LENGTH_LONG).show()
                 }
                 is Resource.Error -> {
                     binding.emailButton.isEnabled = true

@@ -23,6 +23,7 @@ class AuthInteractor(private val authRepository: IAuthRepository): AuthUseCase {
     override fun resetPassword(email: String) = authRepository.resetPassword(email)
     override fun updatePassword(password: String) = authRepository.updatePassword(password)
     override fun processAuthCallback(code: String, recoveryFlow: Boolean) = authRepository.processAuthCallback(code, recoveryFlow)
+    override fun refreshAuthIdentity() = authRepository.refreshAuthIdentity()
     override fun getPIN() = authRepository.getPIN()
     override fun setPIN(PIN: String) = authRepository.setPIN(PIN)
     override fun getHistoryLogin() = authRepository.getHistoryLogin()

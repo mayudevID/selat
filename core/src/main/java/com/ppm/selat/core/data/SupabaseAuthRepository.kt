@@ -362,6 +362,23 @@ class SupabaseAuthRepository(
         emit(Resource.Success(true))
     }.safeAuthFlow()
 
+    override fun refreshAuthIdentity(): Flow<Resource<Boolean>> = flow {
+        emit(Resource.Loading())
+        client.auth.refreshCurrentSession()
+        client.auth.awaitInitialization()
+        val userId = client.auth.currentUserOrNull()?.id
+            ?: throw IllegalStateException("Sesi pengguna tidak tersedia setelah konfirmasi email.")
+        val lease = captureOperationLease(userId)
+        val authUser = client.auth.currentUserOrNull()
+            ?: throw IllegalStateException("Identitas Auth tidak tersedia setelah konfirmasi email.")
+        val profile = fetchProfile(userId)
+        ensureOperationLease(lease)
+        setUser(userId, profile, authUser.email, lease)
+        ensureOperationLease(lease)
+        transitionAuthState(AuthenticationState.Authenticated(userId), ownerUserId = userId)
+        emit(Resource.Success(true))
+    }.safeAuthFlow()
+
     override fun getPIN(): Flow<Resource<String>> = unsupported("PIN hanya tersedia pada Firebase legacy.")
     override fun setPIN(PIN: String): Flow<Resource<Boolean>> = unsupported("PIN hanya tersedia pada Firebase legacy.")
     override fun getHistoryLogin(): Flow<Resource<List<List<String>>>> = unsupported("Riwayat login belum tersedia di migration environment.")

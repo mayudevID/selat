@@ -27,6 +27,7 @@ interface IAuthRepository {
     fun resetPassword(email: String): Flow<Resource<Boolean>>
     fun updatePassword(password: String): Flow<Resource<Boolean>>
     fun processAuthCallback(code: String, recoveryFlow: Boolean = false): Flow<Resource<Boolean>>
+    fun refreshAuthIdentity(): Flow<Resource<Boolean>>
     fun getPIN() : Flow<Resource<String>>
     fun setPIN(PIN: String) : Flow<Resource<Boolean>>
     fun getHistoryLogin() : Flow<Resource<List<List<String>>>>

@@ -350,10 +350,20 @@ def main() -> int:
         new_change_mail = read_test_email(inbox_url, new_email, "new-address email-change confirmation", "email_change")
         old_change_url = find_verification_link(old_change_mail, base_url, "email_change")
         new_change_url = find_verification_link(new_change_mail, base_url, "email_change")
-        for address_url in (old_change_url, new_change_url):
-            confirmation = Api(base_url, anon_key).request_without_redirect(address_url)
-            require(confirmation.status in (200, 302, 303, 307, 308),
-                    "email-change confirmation link is accepted by local Auth")
+        first_confirmation = Api(base_url, anon_key).request_without_redirect(old_change_url)
+        require(first_confirmation.status in (200, 302, 303, 307, 308),
+                "old-address email-change confirmation link is accepted by local Auth")
+        after_first_confirmation = Api(base_url, anon_key).request(
+            "POST", "/auth/v1/token?grant_type=password",
+            {"email": user_a_email, "password": recovery_password},
+        )
+        require_ok(after_first_confirmation,
+                   "first email-change confirmation keeps the current verified identity and session valid")
+        require(json.loads(after_first_confirmation.body).get("user", {}).get("id") == user_a_id,
+                "first email-change confirmation preserves the account UUID")
+        second_confirmation = Api(base_url, anon_key).request_without_redirect(new_change_url)
+        require(second_confirmation.status in (200, 302, 303, 307, 308),
+                "new-address email-change confirmation link is accepted by local Auth")
         changed_identity = Api(base_url, anon_key).request(
             "POST", "/auth/v1/token?grant_type=password",
             {"email": new_email, "password": recovery_password},
