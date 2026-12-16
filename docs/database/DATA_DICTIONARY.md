@@ -50,6 +50,14 @@ Semua timestamp memakai `timestamptz`. Waktu disimpan sebagai instan dan ditampi
 | bookings | idempotency_key | text | yes | Unique bersama user, partial | Idempotensi booking |
 | bookings | expires_at, confirmed_at, cancelled_at, completed_at | timestamptz | yes | expires > creation bila ada | Waktu lifecycle |
 | bookings | created_at, updated_at | timestamptz | no / now | updated trigger | Audit waktu |
+| bookings | car_id_snapshot, rental_location_id_snapshot | uuid | yes untuk legacy; diisi RPC baru | FK RESTRICT | Identitas model/lokasi yang dipesan |
+| bookings | car_name_snapshot, manufacturer_name_snapshot, primary_image_path_snapshot | text | yes | Diisi RPC baru | Referensi katalog immutable untuk pembacaan historis |
+| bookings | location_name_snapshot, location_address_snapshot, location_city_snapshot, location_province_snapshot | text | yes | Diisi RPC baru | Metadata alamat publik saat booking |
+| bookings | location_latitude_snapshot, location_longitude_snapshot | double precision | yes | Diisi dari lokasi eligible | Koordinat lokasi saat booking |
+| bookings | location_timezone_snapshot | text | yes | Zona IANA lokasi | Zona untuk presentasi waktu lokal |
+| bookings | request_fingerprint | text | yes untuk row lama | Snapshot request kanonis | Membandingkan replay idempotency tanpa hash collision |
+| booking_policy | max_rental_days, max_booking_horizon_days, reservation_hold_minutes | smallint | no / 30, 90, 15 | Baris singleton, check rentang | Kebijakan server-only; client tidak dapat membaca atau mengubah |
+| booking_number_seq | sequence | bigint | generated | Hak sequence dicabut dari role client | Sumber nomor booking terbaca tanpa PII |
 | payments | id | uuid | no / generated | PK | Payment attempt |
 | payments | booking_id | uuid | no | FK booking RESTRICT, indexed | Booking terkait |
 | payments | provider, provider_transaction_id, payment_method | text | provider no; lainnya yes | Unique provider+transaction | Metadata provider |
@@ -60,4 +68,4 @@ Semua timestamp memakai `timestamptz`. Waktu disimpan sebagai instan dan ditampi
 | payments | paid_at, expires_at | timestamptz | yes | — | Waktu payment |
 | payments | created_at, updated_at | timestamptz | no / now | updated trigger | Audit waktu |
 
-Detail nilai domain dan index berada di [DATABASE_DESIGN.md](DATABASE_DESIGN.md). Data pribadi hanya ada pada `profiles`; unit registration dan provider transaction reference tidak diekspos melalui table grants client.
+Detail nilai domain dan index berada di [DATABASE_DESIGN.md](DATABASE_DESIGN.md). Data pribadi hanya ada pada `profiles`; unit registration, unit code, request fingerprint, dan provider transaction reference tidak diekspos melalui table grants client. Booking baru menyimpan snapshot harga serta metadata katalog/lokasi; row lama memakai fallback metadata katalog terkini karena migration awal tidak mengetahui nilai historis saat transaksi.

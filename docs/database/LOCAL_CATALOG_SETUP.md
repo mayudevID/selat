@@ -13,6 +13,29 @@ supabase status
 
 `supabase status` menampilkan key development. Jangan menyalin hasilnya ke issue, log, atau Git. Tidak perlu menjalankan `supabase db reset` untuk menggunakan data yang sudah ada.
 
+## Booking backend Phase 6A
+
+Migration booking menambah policy server-only, snapshots nullable untuk compatibility row lama, guard transisi status, RPC dan grants tanpa menghapus booking/catalog yang sudah ada. Sebelum menerapkan migration, pastikan project lokal yang dituju benar dan tidak sedang memakai active user stack. Jangan menjalankan migration pada stack aktif yang belum diaudit.
+
+Untuk pengecekan pada stack disposable, gunakan project directory sementara dengan project_id Supabase unik, salin konfigurasi/migrations/seed yang diperlukan, lalu jalankan:
+
+```bash
+supabase start --workdir /path/to/selat-booking-disposable
+supabase migration list --workdir /path/to/selat-booking-disposable
+supabase migration up --workdir /path/to/selat-booking-disposable
+```
+
+Migration commands menargetkan Local Supabase secara default; jangan menambahkan flag `--remote`. Opsi `--local` tidak tersedia pada Supabase CLI 3.6.0. Jangan mereset atau menghapus volume stack pengembangan pengguna. Booking integration scripts juga mensyaratkan `SELAT_DISPOSABLE_SUPABASE=1`, endpoint localhost, dan key lokal; jangan set guard tersebut untuk active development data. GitHub Actions menjalankan suites pada Supabase disposable yang dibuat oleh workflow.
+
+Setelah migration diterapkan pada stack disposable, jalankan:
+
+```bash
+supabase db lint --schema public --fail-on error --workdir /path/to/selat-booking-disposable
+supabase test db --workdir /path/to/selat-booking-disposable
+```
+
+API suites: `python3 scripts/test_supabase_booking.py` dan `python3 scripts/test_supabase_booking_concurrency.py --rounds 3`, dengan environment endpoint/key dari stack disposable. Kedua suite membuat dan hanya membersihkan Auth/catalog/booking fixtures UUID yang mereka buat.
+
 ## Seed dan migration
 
 Seed awal berada di `supabase/seed.sql`. Ia membuat lima manufacturer aktif, dua lokasi aktif, tujuh model aktif, satu model nonaktif, serta beberapa unit internal. Seed sengaja tidak memasukkan foto berlisensi atau metadata image.

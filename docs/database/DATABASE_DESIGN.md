@@ -37,11 +37,15 @@ UUID dipakai sebagai identitas internal; Firebase document ID tidak diasumsikan 
 
 ## Booking dan availability
 
-Periode rental menggunakan `tstzrange(pickup_at, return_at, '[)')`, sehingga akhir tidak termasuk. Tidak ada turnaround buffer. GiST exclusion constraint pada unit dan rentang menolak overlap untuk status `pending_payment`, `confirmed`, `in_progress`; `cancelled` dan `expired` tidak menahan unit. Pending yang melewati `expires_at` tetap perlu transisi trusted ke `expired` pada Phase 6.
+Periode rental menggunakan `tstzrange(pickup_at, return_at, '[)')`, sehingga akhir tidak termasuk. Tidak ada turnaround buffer. GiST exclusion constraint pada unit dan rentang menolak overlap untuk status `pending_payment`, `confirmed`, `in_progress`; `cancelled`, `expired`, dan `completed` tidak menahan unit. Pending yang melewati `expires_at` tidak otomatis dilepas oleh constraint: availability mengabaikannya dan booking create atau expiration RPC mentransisikan status row ke `expired`.
 
-`rental_days` merupakan snapshot positif yang nanti dihitung server-side menurut aturan durasi dan timezone lokasi. Schema tidak mengarang pembulatan jam ke hari. Nilai harga, biaya, diskon, total, dan durasi transaksi disimpan sebagai snapshot. `idempotency_key` unik dalam scope user; nilainya nullable selama masa transisi, dan harus diwajibkan oleh booking flow trusted mendatang.
+`rental_days` dihitung server dari elapsed time, dibulatkan ke atas per 24 jam dengan minimum satu hari. Booking RPC membaca tarif `cars.daily_rate` sebagai integer IDR, memeriksa overflow sebelum cast, dan menyimpan seluruh harga serta metadata kendaraan/lokasi sebagai snapshot. Tarif yang dikirim client hanya boleh menjadi precondition `p_expected_total_amount`; perubahan tarif menghasilkan `PRICE_CHANGED`. Booking baru wajib memakai idempotency key per user dan menyimpan fingerprint request yang mencakup model, lokasi, timestamp, serta precondition quote.
 
-Booking: `pending_payment`, `confirmed`, `in_progress`, `completed`, `cancelled`, `expired`. Payment attempt: `pending`, `succeeded`, `failed`, `expired`, `cancelled`. Keduanya state terpisah. Booking RPC, payment gateway, refund, scheduler, dan audit history belum masuk fase ini.
+Booking: `pending_payment`, `confirmed`, `in_progress`, `completed`, `cancelled`, `expired`. Database mengizinkan transisi `pending_payment → confirmed|cancelled|expired`, `confirmed → in_progress`, dan `in_progress → completed`; terminal states tidak dapat dibuka kembali. Payment attempt: `pending`, `succeeded`, `failed`, `expired`, `cancelled`. Keduanya state terpisah. Belum ada payment gateway, refund, pickup/return workflow, atau scheduler terpasang.
+
+Pending reservation berlaku hingga `expires_at`. Expiration RPC berproses dalam batch `FOR UPDATE SKIP LOCKED`; availability mengabaikan pending yang sudah lewat expiry, sedangkan booking creation mentransisikan pending expired yang overlap sebelum alokasi. Masa hold awal 15 menit dan tidak melewati waktu pickup. `booking_policy` hanya dapat diubah melalui administrasi database dan menetapkan maksimum 30 hari sewa serta booking horizon 90 elapsed days (90 × 24 jam) sebagai asumsi development.
+
+Customer RPC memakai `SECURITY DEFINER` hanya untuk membaca inventory internal atau melakukan transisi yang tidak tersedia melalui table grants. Fungsi menetapkan `search_path` kosong, mengikat ownership ke `auth.uid()`, dan diberi `EXECUTE` secara eksplisit. Booking table tetap RLS dan direct mutation ditolak; authenticated hanya mendapat kolom `id`/`user_id` yang diperlukan policy payment. Riwayat/detail aman diberikan lewat RPC.
 
 ## Constraints dan index
 
@@ -55,7 +59,7 @@ Booking: `pending_payment`, `confirmed`, `in_progress`, `completed`, `cancelled`
 - Index payments `(booking_id,created_at DESC)` dan unique `(provider,provider_transaction_id)`.
 - Unique `(provider,idempotency_key)` mencegah payment command berulang dari provider yang sama.
 
-Belum ada EXPLAIN ANALYZE karena PostgreSQL lokal tidak tersedia. Fixture kecil juga tidak membuktikan performa produksi.
+Belum ada EXPLAIN ANALYZE karena Docker/PostgreSQL lokal tidak tersedia saat Phase 6A. Fixture kecil juga tidak membuktikan performa produksi. Alokasi memakai advisory transaction lock per model agar cancellation dan create memakai lock order konsisten; ini menserialisasi request pada model yang sama lintas lokasi dan dapat mengembalikan `BOOKING_CONTENTION`. Retry klien harus berbatas dan menggunakan idempotency key yang sama. Exclusion GiST tetap menjadi final safeguard.
 
 ## Perubahan dan recovery
 

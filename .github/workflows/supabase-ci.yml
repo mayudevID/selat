@@ -12,6 +12,9 @@ on:
       - 'scripts/test_seed_catalog_images.py'
       - 'scripts/test_seed_catalog_images_integration.py'
       - 'scripts/test_supabase_auth_profile.py'
+      - 'scripts/test_supabase_booking.py'
+      - 'scripts/test_supabase_booking_concurrency.py'
+      - 'scripts/booking_test_support.py'
       - 'scripts/validate_android_build_config.sh'
       - '.github/workflows/supabase-ci.yml'
   pull_request:
@@ -24,6 +27,9 @@ on:
       - 'scripts/test_seed_catalog_images.py'
       - 'scripts/test_seed_catalog_images_integration.py'
       - 'scripts/test_supabase_auth_profile.py'
+      - 'scripts/test_supabase_booking.py'
+      - 'scripts/test_supabase_booking_concurrency.py'
+      - 'scripts/booking_test_support.py'
       - 'scripts/validate_android_build_config.sh'
       - '.github/workflows/supabase-ci.yml'
 
@@ -103,6 +109,32 @@ jobs:
           . "$env_file"
           set +a
           python3 scripts/test_supabase_catalog.py
+      - name: Run booking API integration tests
+        run: |
+          env_file="$(mktemp)"
+          trap 'rm -f "$env_file"' EXIT
+          supabase status -o env --override-name api.url=SUPABASE_URL > "$env_file"
+          set -a
+          . "$env_file"
+          set +a
+          export SUPABASE_URL
+          export SUPABASE_ANON_KEY="${ANON_KEY:-${PUBLISHABLE_KEY:-}}"
+          export SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY"
+          export SELAT_DISPOSABLE_SUPABASE=1
+          python3 scripts/test_supabase_booking.py
+      - name: Run concurrent booking integration tests
+        run: |
+          env_file="$(mktemp)"
+          trap 'rm -f "$env_file"' EXIT
+          supabase status -o env --override-name api.url=SUPABASE_URL > "$env_file"
+          set -a
+          . "$env_file"
+          set +a
+          export SUPABASE_URL
+          export SUPABASE_ANON_KEY="${ANON_KEY:-${PUBLISHABLE_KEY:-}}"
+          export SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY"
+          export SELAT_DISPOSABLE_SUPABASE=1
+          python3 scripts/test_supabase_booking_concurrency.py --rounds 3
       - name: Stop local Supabase
         if: always()
         run: supabase stop --no-backup
