@@ -72,6 +72,10 @@ android {
 secrets {
     propertiesFileName = "local.properties"
     defaultPropertiesFileName = "local.defaults.properties"
+
+    ignoreList.add("SUPABASE_AUTH_ENABLED")
+    ignoreList.add("SUPABASE_URL")
+    ignoreList.add("SUPABASE_PUBLISHABLE_KEY")
 }
 
 dependencies {
