@@ -10,6 +10,7 @@ import com.ppm.selat.core.domain.usecase.RegionUseCase
 import com.ppm.selat.core.utils.TypeDataEdit
 import com.ppm.selat.core.utils.getCapsSentences
 import kotlinx.coroutines.flow.*
+import java.time.LocalDate
 
 class EditProfileViewModel(
     private val authUseCase: AuthUseCase,
@@ -17,13 +18,17 @@ class EditProfileViewModel(
 ) : ViewModel() {
     lateinit var editMode: TypeDataEdit
     var textValue = MutableStateFlow("")
-    var dateBirth = MutableStateFlow("")
+    var dateBirth = MutableStateFlow<LocalDate?>(null)
     var neededPassword = MutableStateFlow("")
 
     fun updateProfile() : LiveData<Resource<Boolean>> {
 
         if (editMode == TypeDataEdit.PDOB) {
-            textValue.value = "${textValue.value}, ${dateBirth.value}"
+            val information = BirthInformation(
+                textValue.value.trim(),
+                dateBirth.value ?: throw IllegalArgumentException("Pilih tanggal lahir.")
+            )
+            return authUseCase.updateBirthInformation(information).asLiveData()
         }
 
         return authUseCase.updateProfile(

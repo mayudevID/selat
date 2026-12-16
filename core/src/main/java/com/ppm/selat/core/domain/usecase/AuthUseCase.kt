@@ -5,6 +5,7 @@ import com.ppm.selat.core.domain.model.LoginData
 import com.ppm.selat.core.domain.model.RegisterData
 import com.ppm.selat.core.domain.model.UserData
 import com.ppm.selat.core.domain.model.ProfileUpdate
+import com.ppm.selat.core.domain.model.BirthInformation
 import com.ppm.selat.core.domain.model.AuthenticationState
 import com.ppm.selat.core.domain.model.TypeDataEdit
 import kotlinx.coroutines.flow.Flow
@@ -20,10 +21,12 @@ interface AuthUseCase {
     fun signOut() : Flow<Resource<Boolean>>
     fun updateProfile(typeDataEdit: TypeDataEdit, data: String, pass: String) : Flow<Resource<Boolean>>
     fun updateProfile(update: ProfileUpdate): Flow<Resource<Boolean>>
+    fun updateBirthInformation(information: BirthInformation): Flow<Resource<Boolean>>
     fun updatePhoto(photoUri: String) : Flow<Resource<String>>
     fun downloadAvatar(): Flow<Resource<ByteArray>>
     fun saveNewUserData(user: UserData) : Flow<Resource<Boolean>>
     fun resetPassword(email: String) : Flow<Resource<Boolean>>
+    fun requestPasswordRecoveryForUser(userId: String, email: String): Flow<Resource<Boolean>>
     fun updatePassword(password: String): Flow<Resource<Boolean>>
     fun processAuthCallback(code: String, recoveryFlow: Boolean = false): Flow<Resource<Boolean>>
     fun refreshAuthIdentity(): Flow<Resource<Boolean>>

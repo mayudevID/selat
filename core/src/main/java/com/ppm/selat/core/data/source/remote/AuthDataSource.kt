@@ -126,4 +126,5 @@ class AuthDataSource (private val firebaseAuth: FirebaseAuth){
     }
 
     fun getUidUser() = firebaseAuth.currentUser!!.uid
+    fun currentUserEmail() = firebaseAuth.currentUser?.email
 }

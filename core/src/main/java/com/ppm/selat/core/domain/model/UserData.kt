@@ -10,6 +10,7 @@ data class UserData(
     val photoUrl: String? = null,
     val phone: String? = null,
     val pendingEmail: String? = null,
+    val birthInformation: BirthInformation? = null,
 )
 
 /** Profile fields edited together from the account migration shell. */

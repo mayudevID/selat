@@ -24,10 +24,18 @@ class Api:
     def __init__(self, base_url: str, key: str):
         self.base_url, self.key = base_url.rstrip("/"), key
 
-    def request(self, method: str, path: str, body: bytes | None = None, content_type: str = "application/json"):
+    def request(
+        self,
+        method: str,
+        path: str,
+        body: bytes | None = None,
+        content_type: str = "application/json",
+        extra_headers: dict[str, str] | None = None,
+    ):
         headers = {"apikey": self.key, "Authorization": f"Bearer {self.key}"}
         if body is not None:
             headers["Content-Type"] = content_type
+        headers.update(extra_headers or {})
         request = urllib.request.Request(self.base_url + path, data=body, method=method, headers=headers)
         try:
             with urllib.request.urlopen(request, timeout=30) as response:
@@ -115,7 +123,12 @@ def main() -> int:
             raise SystemExit(f"Car {car_id} already has a primary image; no image was uploaded.")
 
         encoded_path = urllib.parse.quote(storage_path, safe="/")
-        status, _ = api.request("POST", f"/storage/v1/object/car-images/{encoded_path}?upsert=true", payload, mime)
+        # Storage API's upsert contract is the x-upsert request header (not a
+        # query parameter). The object path is content-addressed and immutable.
+        status, _ = api.request(
+            "POST", f"/storage/v1/object/car-images/{encoded_path}", payload, mime,
+            extra_headers={"x-upsert": "true"},
+        )
         if not 200 <= status < 300:
             raise SystemExit(f"Storage upload failed for {storage_path} (HTTP {status}); metadata was not published.")
 

@@ -10,7 +10,9 @@
 - [ ] Pilih Semua manufacturer/tipe setelah membuka filter awal, rotate Activity, dan pastikan pilihan tetap Semua.
 - [ ] Gulir hasil ke bawah; pastikan loading berikutnya terlihat. Jika pagination gagal, hasil dan scroll tetap terlihat dan retry berfungsi.
 - [ ] Pada detail, pastikan foto primary tampil pertama; ketuk foto untuk menelusuri foto published lainnya.
+- [ ] Gunakan kendaraan dengan beberapa foto published; pastikan urutan gallery stabil dan semua foto dapat ditelusuri.
 - [ ] Periksa kendaraan tanpa gambar, gambar tunggal, dan URL foto yang gagal; placeholder harus tetap tampil.
+- [ ] Uji pagination dengan dataset yang melebihi satu page; pastikan halaman kedua ditambahkan tanpa menggandakan kendaraan.
 - [ ] Buka Lokasi Rental dari Profile dan dari aksi peta di detail. Pastikan nama/alamat/kota/provinsi tersedia saat peta gagal, dan marker hanya memakai koordinat valid.
 - [ ] Pastikan layar lokasi tidak menyiratkan unit atau ketersediaan kendaraan per lokasi.
 
@@ -20,10 +22,16 @@
 - [ ] Ganti avatar memakai picker dan crop original; pastikan foto baru tampil setelah upload.
 - [ ] Putuskan koneksi/akses avatar sementara, coba lagi dengan mengetuk avatar, lalu pastikan placeholder tampil sampai download sukses.
 - [ ] Ubah nama, telepon, tempat/tanggal lahir, pekerjaan, dan alamat; pastikan nilai tersimpan setelah membuka ulang Profile.
+- [ ] Tampilkan birth date dengan locale Indonesia dan Inggris; database tetap menyimpan tanggal ISO dan UI menampilkan nama bulan sesuai locale.
+- [ ] Simpan birth place yang mengandung koma; pastikan tempat dan tanggal tetap terpisah setelah profil dibuka ulang.
 - [ ] Minta perubahan email; konfirmasi link dari alamat lama dan alamat baru. Langkah pertama harus mempertahankan email/session lama sampai konfirmasi kedua.
+- [ ] Pastikan feedback Secure Email Change menyebut permintaan menunggu konfirmasi pada kedua alamat; email baru belum tampil sebagai identity terverifikasi.
 - [ ] Mulai reset password melalui Profile, ikuti recovery email, lalu pastikan recovery gate meminta penyelesaian perubahan password.
+- [ ] Buka Password Recovery sebelum user identity selesai dimuat; tombol kirim harus disabled dan tidak mengirim alamat kosong.
+- [ ] Simulasikan kegagalan jaringan saat meminta recovery email; tombol kembali tersedia dan retry memakai akun aktif yang sama.
 - [ ] Logout lalu login kembali. Pastikan layar login tampil dan avatar akun sebelumnya tidak terlihat.
 - [ ] Jika akun kedua tersedia, ganti akun dan pastikan respons avatar akun lama tidak tampil pada akun baru.
+- [ ] Saat account switching, biarkan download avatar akun lama selesai terlambat; avatar lama tidak boleh dipublikasikan pada Home atau Profile akun baru.
 - [ ] Buka callback PKCE, informational secure-email-change, dan callback invalid; pastikan tidak ada fake session atau navigation loop.
 
 ## Security and legacy behavior

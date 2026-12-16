@@ -110,6 +110,9 @@ dependencies {
     implementation libs.firebase.crashlytics
 
     testImplementation libs.junit
+    testImplementation libs.mockito
+    testImplementation libs.coroutines.test
+    testImplementation libs.androidx.arch.core.testing
     androidTestImplementation libs.androidx.test.junit
     androidTestImplementation libs.espresso
 }

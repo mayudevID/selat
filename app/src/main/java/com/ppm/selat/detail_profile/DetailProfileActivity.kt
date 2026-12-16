@@ -14,6 +14,7 @@ import com.ppm.selat.auth.login.LoginActivity
 import com.ppm.selat.core.domain.model.AuthenticationState
 import kotlinx.coroutines.launch
 import org.koin.androidx.viewmodel.ext.android.viewModel
+import java.util.Locale
 
 class DetailProfileActivity : SelatActivity() {
 
@@ -60,7 +61,7 @@ class DetailProfileActivity : SelatActivity() {
             detailProfileViewModel.getDataStream().collect {
                     data ->
                 binding.namaLengkapData.text = data.name
-                binding.ttlData.text = data.placeDateOfBirth
+                binding.ttlData.text = data.birthInformation?.display(Locale.getDefault()) ?: data.placeDateOfBirth
                 binding.emailData.text = data.email
                 binding.nomorTelponData.text = data.phone
                 binding.pekerjaanData.text = data.job

@@ -14,13 +14,16 @@ import com.ppm.selat.core.domain.model.LoginData
 import com.ppm.selat.core.domain.model.RegisterData
 import com.ppm.selat.core.domain.model.UserData
 import com.ppm.selat.core.domain.model.ProfileUpdate
+import com.ppm.selat.core.domain.model.BirthInformation
 import com.ppm.selat.core.domain.model.AuthenticationState
 import com.ppm.selat.core.domain.repository.IAuthRepository
 import com.ppm.selat.core.utils.TypeDataEdit
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import java.util.Locale
 
 class AuthRepository(
     private val authDataSource: AuthDataSource,
@@ -223,6 +226,9 @@ class AuthRepository(
         emit(Resource.Error("Pembaruan profil atomik tersedia pada backend Supabase."))
     }
 
+    override fun updateBirthInformation(information: BirthInformation): Flow<Resource<Boolean>> =
+        updateProfile(TypeDataEdit.PDOB, firebaseBirthInformationValue(information, Locale.getDefault()), "")
+
     override fun updatePhoto(photoUri: String): Flow<Resource<String>> = flow {
         emit(Resource.Loading())
         val uid = authDataSource.getUidUser()
@@ -285,6 +291,17 @@ class AuthRepository(
                 is FirebaseResponse.Empty -> emit(Resource.Error("Operasi tidak menghasilkan respons"))
             }
         }
+    }
+
+    override fun requestPasswordRecoveryForUser(userId: String, email: String): Flow<Resource<Boolean>> = flow {
+        emit(Resource.Loading())
+        val currentUserId = authDataSource.userId.value
+        val currentEmail = authDataSource.currentUserEmail()
+        if (currentUserId != userId || !currentEmail.equals(email.trim(), ignoreCase = true)) {
+            emit(Resource.Error("Identitas pengguna berubah. Muat ulang akun lalu coba lagi."))
+            return@flow
+        }
+        emitAll(resetPassword(email))
     }
 
     override fun updatePassword(password: String): Flow<Resource<Boolean>> = flow {

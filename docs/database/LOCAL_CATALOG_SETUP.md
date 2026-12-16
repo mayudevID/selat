@@ -55,7 +55,7 @@ Script menolak endpoint non-local, memeriksa UUID, MIME, ukuran, dan kendaraan a
 
 Path menghasilkan bentuk `{car_id}/{image_id}.{ext}`. Metadata tersimpan pada `car_images` dengan urutan dan primary yang diberikan. Aplikasi Android tidak memerlukan dan tidak menerima service-role key. Jika belum ada foto, UI menampilkan ikon placeholder netral. Object pada bucket public tetap dapat diminta melalui URL publik walau metadata kemudian tidak lagi dipublikasikan; `is_published` mengatur katalog metadata, bukan authorization object.
 
-Image ID sekarang diturunkan dari vehicle ID, nama file, dan SHA-256 isi file. Mengganti isi file dengan nama yang sama menghasilkan object/path baru agar versi lama tidak tertimpa. Mengulang file yang sama memakai path yang sama (`upsert=true`) dan tidak menambah metadata duplikat. Jika manifest mengubah `primary` atau `sort_order` untuk file dan isi yang sama, script memperbarui metadata row milik fixture tersebut setelah upload. Primary baru ditolak jika row lain sudah menjadi primary. File/object lain tidak dihapus.
+Image ID sekarang diturunkan dari vehicle ID, nama file, dan SHA-256 isi file. Mengganti isi file dengan nama yang sama menghasilkan object/path baru agar versi lama tidak tertimpa. Upload ulang isi yang sama memakai path yang sama dan Storage API menerima `x-upsert: true`; rerun tidak menambah metadata duplikat. Jika manifest mengubah `primary` atau `sort_order` untuk file dan isi yang sama, script memperbarui metadata row milik fixture tersebut setelah upload. Primary baru ditolak jika row lain sudah menjadi primary. File/object lain tidak dihapus.
 
 Jalankan regression eksekusi lokal tanpa Supabase menggunakan fixture PNG sintetis:
 
@@ -63,7 +63,7 @@ Jalankan regression eksekusi lokal tanpa Supabase menggunakan fixture PNG sintet
 python3 scripts/test_seed_catalog_images.py
 ```
 
-Suite ini memakai API fixture terisolasi dan memeriksa upload, rerun, collision nama/isi, validasi, konsistensi metadata, primary, serta preservasi object tidak terkait. Workflow Supabase CI menjalankannya juga. Pemeriksaan ini tidak menggantikan Storage API integration test terhadap Local Supabase; untuk tes tersebut gunakan disposable stack CI, bukan stack pengembangan aktif.
+Suite ini memakai API fixture terisolasi dan memeriksa request, rerun, collision nama/isi, validasi, konsistensi metadata, primary, serta preservasi object tidak terkait. Workflow Supabase CI juga menjalankan `scripts/test_seed_catalog_images_integration.py` pada stack disposable yang baru dimulai oleh job CI. Suite itu menguji Storage upload/upsert, metadata PostgREST, unduhan public bytes, idempotency, content-addressed path dan penolakan anon. Jangan arahkan suite integration ke stack pengembangan aktif; suite mensyaratkan `SELAT_DISPOSABLE_SUPABASE=1` dan endpoint localhost.
 
 Untuk memeriksa hasil tanpa mengubah data:
 

@@ -37,8 +37,8 @@ class FakeApi:
         self.active_cars = {CAR}
         self.fail_metadata = False
 
-    def request(self, method, path, body=None, content_type="application/json"):
-        self.calls.append((method, path, body, content_type))
+    def request(self, method, path, body=None, content_type="application/json", extra_headers=None):
+        self.calls.append((method, path, body, content_type, extra_headers or {}))
         parsed = seed.urllib.parse.urlsplit(path)
         query = dict(seed.urllib.parse.parse_qsl(parsed.query))
         if parsed.path == "/rest/v1/cars":
@@ -103,7 +103,9 @@ class SeedCatalogImagesTest(unittest.TestCase):
         self.assertEqual(row["id"], first_id)
         self.assertTrue(row["is_primary"])
         self.assertEqual(len(self.api.objects), 1)
-        self.assertTrue(any(call[1].startswith("/storage/v1/object/car-images/") for call in self.api.calls))
+        upload = next(call for call in self.api.calls if call[1].startswith("/storage/v1/object/car-images/"))
+        self.assertNotIn("?upsert=true", upload[1])
+        self.assertEqual({"x-upsert": "true"}, upload[4])
         self.assertIn("Already present", self.run_seed())
         self.assertEqual(len(self.api.rows), 1)
 

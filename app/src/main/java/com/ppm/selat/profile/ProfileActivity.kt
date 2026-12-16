@@ -34,6 +34,7 @@ import com.ppm.selat.transaction.TransactionActivity
 import com.ppm.selat.location_car.LocationCarActivity
 import com.ppm.selat.change_password.ChangePasswordActivity
 import com.ppm.selat.core.domain.model.AuthenticationState
+import com.ppm.selat.avatar.PrivateAvatarRequestGate
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -48,6 +49,7 @@ class ProfileActivity : SelatActivity() {
     private var avatarRequest: Job? = null
     private var avatarOwner: String? = null
     private var avatarPath: String? = null
+    private val avatarRequestGate = PrivateAvatarRequestGate()
 
     private val cropImage = registerForActivityResult(CropImageContract()) { result ->
         if (result.isSuccessful) {
@@ -113,7 +115,7 @@ class ProfileActivity : SelatActivity() {
                 avatarPath = null
                 binding.circleImageView.setImageResource(com.ppm.selat.core.R.drawable.temp_pp)
             }
-            val path = user.photoUrl?.takeIf(String::isNotBlank)
+            val path = avatarRequestGate.update(user.id, user.photoUrl)?.path
             if (path == null) {
                 avatarRequest?.cancel()
                 avatarPath = null
@@ -121,7 +123,10 @@ class ProfileActivity : SelatActivity() {
                 return@observe
             }
             val ownerId = user.id ?: return@observe
-            if (avatarPath != path) requestPrivateAvatar(ownerId, path)
+            if (avatarPath != path) {
+                if (avatarPath != null) binding.circleImageView.setImageResource(com.ppm.selat.core.R.drawable.temp_pp)
+                requestPrivateAvatar(ownerId, path)
+            }
         }
         binding.circleImageView.setOnClickListener {
             val user = profileViewModel.userDataStream.value
@@ -137,14 +142,19 @@ class ProfileActivity : SelatActivity() {
 
     private fun requestPrivateAvatar(ownerId: String, path: String) {
         avatarRequest?.cancel()
+        val token = avatarRequestGate.beginRequest(ownerId, path) ?: return
         avatarRequest = lifecycleScope.launch {
             profileViewModel.downloadAvatarFlow().collect { result ->
                 val current = profileViewModel.userDataStream.value
-                if (current == null || current.id != ownerId || current.photoUrl != path || avatarOwner != ownerId) return@collect
+                if (current == null || !avatarRequestGate.isCurrent(token, current.id, current.photoUrl) || avatarOwner != ownerId) return@collect
                 when (result) {
                     is AvatarResource.Success<*> -> {
                         val bytes = result.data as? ByteArray ?: return@collect
-                        val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return@collect
+                        val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                        if (bitmap == null) {
+                            binding.circleImageView.setImageResource(com.ppm.selat.core.R.drawable.temp_pp)
+                            return@collect
+                        }
                         binding.circleImageView.setImageBitmap(bitmap)
                         avatarPath = path
                     }
@@ -157,6 +167,7 @@ class ProfileActivity : SelatActivity() {
 
     override fun onDestroy() {
         avatarRequest?.cancel()
+        avatarRequestGate.invalidate()
         super.onDestroy()
     }
 

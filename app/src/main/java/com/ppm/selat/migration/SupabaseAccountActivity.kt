@@ -13,6 +13,7 @@ import com.ppm.selat.core.domain.model.AuthenticationState
 import com.ppm.selat.core.domain.result.Resource
 import com.ppm.selat.databinding.ActivitySupabaseAccountBinding
 import com.ppm.selat.profile.ProfileViewModel
+import com.ppm.selat.edit_profile.EmailChangePresentation
 import org.koin.androidx.viewmodel.ext.android.viewModel
 
 /** Isolated migration shell: Firebase catalog and transaction screens are intentionally unreachable. */
@@ -59,9 +60,10 @@ class SupabaseAccountActivity : SelatActivity() {
                 binding.avatarImage.setImageResource(com.ppm.selat.core.R.drawable.temp_pp)
             }
             if (user.id == null) return@observe
-            binding.emailText.text = user.email.orEmpty()
-            binding.pendingEmailText.visibility = if (user.pendingEmail.isNullOrBlank()) android.view.View.GONE else android.view.View.VISIBLE
-            binding.pendingEmailText.text = user.pendingEmail?.let { "Menunggu konfirmasi: $it" }.orEmpty()
+            val emailState = EmailChangePresentation.from(user)
+            binding.emailText.text = emailState.verifiedEmail.orEmpty()
+            binding.pendingEmailText.visibility = if (emailState.pendingMessage == null) android.view.View.GONE else android.view.View.VISIBLE
+            binding.pendingEmailText.text = emailState.pendingMessage.orEmpty()
             if (!binding.emailInput.hasFocus()) binding.emailInput.setText(user.email.orEmpty())
             if (!binding.nameInput.hasFocus()) binding.nameInput.setText(user.name.orEmpty())
             if (!binding.phoneInput.hasFocus()) binding.phoneInput.setText(user.phone.orEmpty())

@@ -2,7 +2,6 @@ package com.ppm.selat.edit_profile
 
 import com.ppm.selat.SelatActivity
 
-import android.annotation.SuppressLint
 import android.app.AlertDialog
 import android.content.Context
 import android.os.Bundle
@@ -19,12 +18,13 @@ import androidx.core.widget.doOnTextChanged
 import com.chaos.view.PinView
 import com.ppm.selat.R
 import com.ppm.selat.core.domain.result.Resource
+import com.ppm.selat.core.domain.model.BirthInformation
 import com.ppm.selat.core.utils.*
 import com.ppm.selat.databinding.ActivityEditProfileBinding
 import com.ppm.selat.startLoadingDialog
 import com.ppm.selat.widget.onSnackError
 import org.koin.androidx.viewmodel.ext.android.viewModel
-import java.text.SimpleDateFormat
+import java.time.LocalDate
 import java.util.*
 
 class EditProfileActivity : SelatActivity() {
@@ -95,7 +95,6 @@ class EditProfileActivity : SelatActivity() {
         }
     }
 
-    @SuppressLint("SimpleDateFormat")
     private fun setUpListener() {
 
         binding.backButtonEdit.setOnClickListener {
@@ -107,13 +106,9 @@ class EditProfileActivity : SelatActivity() {
             val month: Int = binding.datePicker.month
             val day: Int = binding.datePicker.dayOfMonth
 
-            val calendar: Calendar = Calendar.getInstance()
-            calendar.set(year, month, day)
-
-            val format = SimpleDateFormat("dd MMMM yyyy")
-
-            editProfileViewModel.dateBirth.value = format.format(calendar.time)
-            binding.dateTemp.text = editProfileViewModel.dateBirth.value
+            val date = LocalDate.of(year, month + 1, day)
+            editProfileViewModel.dateBirth.value = date
+            binding.dateTemp.text = BirthInformation.formatDate(date, Locale.getDefault())
         }
 
         binding.editTextBase.doAfterTextChanged {
@@ -158,6 +153,7 @@ class EditProfileActivity : SelatActivity() {
 
         binding.editPlaceTextBase.doAfterTextChanged {
             val value = it.toString().trim()
+            editProfileViewModel.textValue.value = value
             if (value.isEmpty() || value == "") {
                 binding.errorText.text = "Mohon isi nama tempat lahir"
                 binding.saveButton.isClickable = false
@@ -166,12 +162,21 @@ class EditProfileActivity : SelatActivity() {
                 binding.saveButton.isClickable = true
 
 
-                editProfileViewModel.textValue.value = value
             }
         }
 
         binding.saveButton.setOnClickListener {
             dismissKeyboard(this@EditProfileActivity)
+            if (editProfileViewModel.editMode == TypeDataEdit.PDOB) {
+                if (editProfileViewModel.textValue.value.isBlank()) {
+                    onSnackError("Mohon isi nama tempat lahir", binding.root, applicationContext)
+                    return@setOnClickListener
+                }
+                if (editProfileViewModel.dateBirth.value == null) {
+                    onSnackError("Mohon pilih tanggal lahir", binding.root, applicationContext)
+                    return@setOnClickListener
+                }
+            }
             if (editProfileViewModel.textValue.value.isEmpty() || editProfileViewModel.textValue.value == "") {
                 when (editProfileViewModel.editMode) {
                     TypeDataEdit.NAME -> {
@@ -197,12 +202,7 @@ class EditProfileActivity : SelatActivity() {
                 if (editProfileViewModel.editMode == TypeDataEdit.EMAIL && !com.ppm.selat.BuildConfig.SUPABASE_AUTH_ENABLED) {
                     showPinConfirm()
                 } else if (editProfileViewModel.editMode == TypeDataEdit.PDOB) {
-                    val dateTemp = editProfileViewModel.dateBirth.value
-                    if (dateTemp.isEmpty() || dateTemp == "") {
-                        onSnackError("Mohon isi data tempat dan tanggal lahir", binding.root, applicationContext)
-                    } else {
-                        sendData()
-                    }
+                    sendData()
                 } else {
                     sendData()
                 }
@@ -219,7 +219,7 @@ class EditProfileActivity : SelatActivity() {
                     when (result) {
                         is Resource.Loading -> {}
                         is Resource.Success -> {
-                            Toast.makeText(this, "Sukses disimpan", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(this, successMessage(), Toast.LENGTH_LONG).show()
                             dialog.dismiss()
                             finish()
                         }
@@ -235,13 +235,18 @@ class EditProfileActivity : SelatActivity() {
         }
     }
 
+    private fun successMessage(): String = profileSaveSuccessMessage(
+        editProfileViewModel.editMode,
+        com.ppm.selat.BuildConfig.SUPABASE_AUTH_ENABLED,
+    )
+
     private fun checkPinAndProcessing(PIN: String) {
         fun processingUpdateEmail(loadDialog: AlertDialog) {
             editProfileViewModel.updateProfile().observe(this) { result ->
                 if (result != null) {
                     when (result) {
                         is Resource.Success -> {
-                            Toast.makeText(this, "Sukses disimpan", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(this, successMessage(), Toast.LENGTH_LONG).show()
                             loadDialog.dismiss()
                             finish()
                         }

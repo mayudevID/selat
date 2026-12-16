@@ -41,6 +41,9 @@ import com.ppm.selat.core.domain.model.CatalogManufacturer
 import com.ppm.selat.core.domain.model.AuthenticationState
 import com.ppm.selat.auth.login.LoginActivity
 import com.ppm.selat.migration.SupabaseAccountActivity
+import com.ppm.selat.navigation.SessionDestination
+import com.ppm.selat.navigation.SessionNavigationPolicy
+import com.ppm.selat.avatar.PrivateAvatarRequestGate
 
 
 class HomeActivity : SelatActivity() {
@@ -61,6 +64,8 @@ class HomeActivity : SelatActivity() {
     private var avatarRequest: Job? = null
     private var avatarOwner: String? = null
     private var avatarPath: String? = null
+    private val avatarRequestGate = PrivateAvatarRequestGate()
+    private val sessionNavigationPolicy = SessionNavigationPolicy()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -113,7 +118,7 @@ class HomeActivity : SelatActivity() {
                 avatarRequest?.cancel()
                 binding.profileImage.setImageResource(com.ppm.selat.core.R.drawable.temp_pp)
             }
-            val path = user.photoUrl?.takeIf(String::isNotBlank)
+            val path = avatarRequestGate.update(user.id, user.photoUrl)?.path
             if (path == null) {
                 avatarRequest?.cancel()
                 avatarPath = null
@@ -122,11 +127,13 @@ class HomeActivity : SelatActivity() {
             }
             val ownerId = user.id ?: return@observe
             if (avatarPath == path) return@observe
+            if (avatarPath != null) binding.profileImage.setImageResource(com.ppm.selat.core.R.drawable.temp_pp)
             avatarRequest?.cancel()
+            val token = avatarRequestGate.beginRequest(ownerId, path) ?: return@observe
             avatarRequest = lifecycleScope.launch {
                 catalogViewModel.downloadAvatar().collect { state ->
                     val latest = catalogViewModel.user.value
-                    if (state is Resource.Success && latest?.id == ownerId && latest.photoUrl == path && avatarOwner == ownerId) {
+                    if (state is Resource.Success && latest != null && avatarRequestGate.isCurrent(token, latest.id, latest.photoUrl) && avatarOwner == ownerId) {
                         state.data?.let { bytes -> BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.let { bitmap ->
                             binding.profileImage.setImageBitmap(bitmap)
                             avatarPath = path
@@ -136,17 +143,17 @@ class HomeActivity : SelatActivity() {
             }
         }
         catalogViewModel.authentication.observe(this) { state ->
-            when (state) {
-                is AuthenticationState.Authenticated -> Unit
-                AuthenticationState.Initializing, null -> Unit
-                AuthenticationState.PasswordRecovery -> {
+            when (sessionNavigationPolicy.next(state ?: return@observe, supabaseMode = true)) {
+                SessionDestination.HOME, null -> Unit
+                SessionDestination.PASSWORD_RECOVERY -> {
                     startActivity(Intent(this, SupabaseAccountActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
                     finish()
                 }
-                else -> {
+                SessionDestination.LOGIN -> {
                     startActivity(Intent(this, LoginActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
                     finish()
                 }
+                SessionDestination.ONBOARD -> Unit
             }
         }
         catalogViewModel.manufacturers.observe(this) { state ->
@@ -212,6 +219,12 @@ class HomeActivity : SelatActivity() {
 
     private fun openCatalogDetail(item: CarCatalogItem) {
         startActivity(Intent(this, DetailCarActivity::class.java).putExtra(DetailCarActivity.EXTRA_CAR_ID, item.id))
+    }
+
+    override fun onDestroy() {
+        avatarRequest?.cancel()
+        avatarRequestGate.invalidate()
+        super.onDestroy()
     }
 
     private fun openCatalogSelection(manufacturerId: String? = null, vehicleType: String? = null) {

@@ -13,12 +13,13 @@ import android.content.Intent
 import android.app.Activity
 import com.ppm.selat.BuildConfig
 import com.ppm.selat.home.HomeActivity
+import com.ppm.selat.navigation.SessionNavigationPolicy
 
 /** Keeps the existing screen bounds clear of the system bars on Android 15 and newer. */
 open class SelatActivity : AppCompatActivity() {
     /** Redirects Firebase catalog/checkout surfaces away from Supabase identities. */
     protected fun blockLegacyCatalogFlow(target: Class<out Activity> = HomeActivity::class.java): Boolean {
-        if (!BuildConfig.SUPABASE_AUTH_ENABLED) return false
+        if (SessionNavigationPolicy.canOpenLegacyCheckout(BuildConfig.SUPABASE_AUTH_ENABLED)) return false
         startActivity(Intent(this, target))
         finish()
         return true

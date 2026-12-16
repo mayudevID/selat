@@ -10,6 +10,7 @@ on:
       - 'scripts/test_supabase_catalog.py'
       - 'scripts/seed_catalog_images.py'
       - 'scripts/test_seed_catalog_images.py'
+      - 'scripts/test_seed_catalog_images_integration.py'
       - 'scripts/test_supabase_auth_profile.py'
       - 'scripts/validate_android_build_config.sh'
       - '.github/workflows/supabase-ci.yml'
@@ -21,6 +22,7 @@ on:
       - 'scripts/test_supabase_catalog.py'
       - 'scripts/seed_catalog_images.py'
       - 'scripts/test_seed_catalog_images.py'
+      - 'scripts/test_seed_catalog_images_integration.py'
       - 'scripts/test_supabase_auth_profile.py'
       - 'scripts/validate_android_build_config.sh'
       - '.github/workflows/supabase-ci.yml'
@@ -58,6 +60,21 @@ jobs:
         run: supabase test db
       - name: Run catalog image bootstrap execution tests
         run: python3 scripts/test_seed_catalog_images.py
+      - name: Run catalog image bootstrap against disposable Supabase
+        run: |
+          env_file="$(mktemp)"
+          trap 'rm -f "$env_file"' EXIT
+          supabase status -o env --override-name api.url=SUPABASE_URL > "$env_file"
+          set -a
+          . "$env_file"
+          set +a
+          export SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY"
+          export SUPABASE_ANON_KEY="${ANON_KEY:-${PUBLISHABLE_KEY:-}}"
+          export SELAT_DISPOSABLE_SUPABASE=1
+          test -n "$SUPABASE_URL"
+          test -n "$SUPABASE_SERVICE_ROLE_KEY"
+          test -n "$SUPABASE_ANON_KEY"
+          python3 scripts/test_seed_catalog_images_integration.py
       - name: Run local Storage API integration tests
         run: |
           env_file="$(mktemp)"

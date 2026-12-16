@@ -11,6 +11,7 @@ import com.ppm.selat.core.domain.model.RegisterData
 import com.ppm.selat.core.domain.model.TypeDataEdit
 import com.ppm.selat.core.domain.model.UserData
 import com.ppm.selat.core.domain.model.ProfileUpdate
+import com.ppm.selat.core.domain.model.BirthInformation
 import com.ppm.selat.core.domain.repository.IAuthRepository
 import com.ppm.selat.core.domain.result.AppError
 import com.ppm.selat.core.domain.result.Resource
@@ -208,9 +209,7 @@ class SupabaseAuthRepository(
             TypeDataEdit.JOB -> updateProfileField(userId, "occupation", data.trim())
             TypeDataEdit.ADDRESS -> updateProfileField(userId, "address", data.trim())
             TypeDataEdit.PDOB -> {
-                val parts = data.split(',', limit = 2).map(String::trim)
-                if (parts.size != 2) throw IllegalArgumentException("Tanggal lahir tidak valid.")
-                updateProfileFields(userId, mapOf("birth_place" to parts[0], "birth_date" to parts[1]))
+                throw IllegalArgumentException("Tempat dan tanggal lahir harus dikirim sebagai data terpisah.")
             }
             TypeDataEdit.EMAIL -> {
                 ensureOperationLease(lease)
@@ -229,6 +228,18 @@ class SupabaseAuthRepository(
         val userId = requireUserId()
         val lease = captureOperationLease(userId)
         updateProfileFields(userId, profilePatchColumns(update))
+        ensureOperationLease(lease)
+        val profile = fetchProfile(userId)
+        ensureOperationLease(lease)
+        setUser(userId, profile, client.auth.currentUserOrNull()?.email, lease)
+        emit(Resource.Success(true))
+    }.safeAuthFlow()
+
+    override fun updateBirthInformation(information: BirthInformation): Flow<Resource<Boolean>> = flow {
+        emit(Resource.Loading())
+        val userId = requireUserId()
+        val lease = captureOperationLease(userId)
+        updateProfileFields(userId, birthInformationPatch(information))
         ensureOperationLease(lease)
         val profile = fetchProfile(userId)
         ensureOperationLease(lease)
@@ -317,6 +328,20 @@ class SupabaseAuthRepository(
     override fun resetPassword(email: String): Flow<Resource<Boolean>> = flow {
         emit(Resource.Loading())
         client.auth.resetPasswordForEmail(email.trim())
+        emit(Resource.Success(true))
+    }.safeAuthFlow()
+
+    override fun requestPasswordRecoveryForUser(userId: String, email: String): Flow<Resource<Boolean>> = flow {
+        emit(Resource.Loading())
+        val currentUser = client.auth.currentUserOrNull()
+            ?: throw IllegalStateException("Sesi pengguna tidak tersedia.")
+        if (currentUser.id != userId || !currentUser.email.equals(email.trim(), ignoreCase = true)) {
+            throw IllegalStateException("Identitas pengguna berubah. Muat ulang akun lalu coba lagi.")
+        }
+        val lease = captureOperationLease(userId)
+        ensureOperationLease(lease)
+        client.auth.resetPasswordForEmail(email.trim())
+        ensureOperationLease(lease)
         emit(Resource.Success(true))
     }.safeAuthFlow()
 
@@ -555,13 +580,14 @@ class SupabaseAuthRepository(
         fun toDomain(email: String?) = UserData(
             id = id,
             name = fullName,
-            placeDateOfBirth = listOfNotNull(birthPlace, birthDate).joinToString(", ").ifBlank { null },
+            placeDateOfBirth = null,
             email = email,
             job = occupation,
             address = address,
             photoUrl = avatarPath,
             phone = phone,
             pendingEmail = null,
+            birthInformation = BirthInformation.fromDatabase(birthPlace, birthDate),
         )
     }
 }

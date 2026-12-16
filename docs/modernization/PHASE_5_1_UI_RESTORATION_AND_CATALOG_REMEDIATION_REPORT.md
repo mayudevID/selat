@@ -206,3 +206,86 @@ Breaking changes API/database: tidak ada. Migration, reset database, remote depl
 ### UAT dan readiness
 
 Checklist siap pakai: `docs/modernization/PHASE_5_1_FINAL_UAT_CHECKLIST.md`. Status UAT: **PENDING USER VALIDATION**. Fase 6: **NOT READY FOR PHASE 6** sampai dedicated regression coverage, disposable database/API validation, CI HEAD terbaru, dan persetujuan visual/UAT selesai. Tidak ada pekerjaan Phase 6 yang dimulai.
+
+## Phase 5.1 — Final Functional Fixes & Automated Regression Tests
+
+### 1. Repository baseline dan verifikasi temuan
+
+- HEAD diperiksa: `0251a639e9a087ea08e5874c49d4e74b39510482` (`fix: complete catalog UI restoration and regression coverage`). Perubahan lokal yang dilanjutkan berada pada scope Phase 5.1; tidak ada commit atau push.
+- Dibaca ulang laporan Phase 4.1, Phase 5, laporan Phase 5.1, final UAT checklist, dan Local Catalog Setup. Source dan working tree diperiksa sebelum perubahan lanjutan.
+- Temuan yang terkonfirmasi dari source: birth date dipresentasikan dan dikirim sebagai string localized yang digabung delimiter; Supabase memisahkan string tersebut sebelum PATCH. Password Recovery menyimpan email pada `lateinit` yang diisi asynchronous, dan UI tidak memulihkan tombol sesudah error. Secure Email Change memakai pesan umum "Sukses disimpan" walau email baru masih menunggu dua konfirmasi.
+- Temuan repository katalog juga terkonfirmasi: query manufacturer sebelumnya berhenti pada satu halaman berlimit 100; error repository dapat membawa rincian exception ke user. Dedicated repository/ViewModel dan SDK query tests belum ada.
+- Ini adalah temuan code review/static inspection. Tidak ada klaim bahwa tiga defect profil/recovery di atas sebelumnya terbukti lewat UAT atau runtime Android.
+
+GitHub Actions terbaru pada branch `main` saat pemeriksaan adalah kedua workflow pada HEAD di atas: [Android CI #49780545025](https://github.com/mayudevID/selat/actions/runs/49780545025) dan [Supabase Database CI #49780545074](https://github.com/mayudevID/selat/actions/runs/49780545074), keduanya `completed / success`. Kedua run tersebut tidak mencakup perubahan lokal yang belum dipush.
+
+### 2. Birth date dan profile update
+
+- `BirthInformation` menyimpan `birthPlace` dan `LocalDate` sebagai nilai terpisah. DatePicker tetap dipakai; tampilan memakai locale aktif, sedangkan Supabase menerima `yyyy-MM-dd` dari `LocalDate.toString()`.
+- Kontrak domain Supabase tidak lagi menerima gabungan tempat/tanggal atau delimiter. Satu PATCH profile mengirim `birth_place` dan `birth_date` sekaligus. Tanggal di masa depan dan tempat kosong ditolak; tanggal database malformed ditolak saat parsing, dan kolom null/missing menghasilkan informasi lahir null.
+- Firebase tetap menulis string `pdob` historis melalui mapper terpisah. Ini mempertahankan kompatibilitas Firestore lama.
+- `BirthInformationTest`: 8 test untuk Indonesian/English display locale, ISO serialization, leap day, tanggal invalid/future, tempat kosong/berkoma, missing data, Firebase mapping, payload atomik dan nilai retry yang identik. Retrieval dari dua kolom dan display diuji melalui round-trip domain.
+
+### 3. Password Recovery dan Secure Email Change
+
+- Password Recovery kini mempunyai `PasswordRecoveryUiState`; tombol hanya aktif jika ID sesi dan email valid cocok dengan user profile. Request membandingkan lagi identity dengan session Auth di repository, membatalkan request ketika identity berubah, meneruskan cancellation, mencegah submit ganda, dan menjaga tombol retry aktif setelah failure. State sukses tidak menerima submit ulang.
+- `PasswordRecoveryViewModelTest`: 10 test meliputi initial/uninitialized state, email valid/invalid, submit sebelum inisialisasi, sukses/gagal/retry, submit duplikat, account switch sebelum/saat request, authentication loss dan lifecycle cancellation. Recovery callback tetap melewati gate yang ada.
+- Pesan Edit Profile untuk Supabase menjelaskan bahwa tautan perlu dikonfirmasi pada alamat lama dan baru. Email lama tetap menjadi verified identity; SDK `newEmail` dipisahkan sebagai pending identity. Firebase tetap memakai feedback lama.
+- `EditProfileFeedbackTest`: 4 test untuk pesan pending, feedback profil biasa, kompatibilitas Firebase, serta verified/pending email presentation. Bukti 55 Auth/Profile API assertions yang mencakup dua konfirmasi adalah hasil CI sebelumnya pada HEAD, bukan rerun lokal atas perubahan ini.
+
+### 4. Catalog repository dan SDK query tests
+
+`SupabaseCarCatalogRepository` sekarang menerima `CatalogRemoteDataSource`; implementasi PostgREST/Storage SDK tetap berada di `SupabaseCatalogRemoteDataSource`. Test menjalankan repository produksi melalui fake data source terkontrol. Satu `MockEngine` terpisah dipasang pada Supabase Kotlin SDK untuk memeriksa encoded request sebenarnya.
+
+`SupabaseCarCatalogRepositoryTest`: 13 test mencakup success/empty/detail/not-found, error mapping yang aman, UUID dan pagination validation, manufacturer/type/combined filters, pencarian lebih dari satu halaman dan safety bound, next offset/last page, published/owner image filtering, deterministic gallery order, nilai harga di atas `Int`, nullable spec, empty gallery, invalid metadata/path dan cancellation.
+
+`SupabaseCatalogSdkQueryTest`: 1 test mengamati request PostgREST dari SDK untuk manufacturer search dan combined filters. Input mencakup `%`, `_`, backslash, koma, tanda kurung, tanda kutip, Unicode dan whitespace; assertions memeriksa encoding/query parameter dan filter typed.
+
+### 5. Catalog ViewModel tests
+
+`CatalogHomeViewModelTest`: 17 test memakai `kotlinx-coroutines-test` dan scheduler deterministik. Cakupan mencakup loading/empty/error/retry/refresh; debounce 300 ms; rapid input/cancellation/stale response/clear query; filter manufacturer/type/gabungan/All/reset serta opsi filter independen; pagination dengan dataset lebih besar dari page size, append dan dedupe, offset, duplicate load prevention, last page, failure yang mempertahankan item dan retry offset yang sama, filter switch/stale page, serta cancellation/loading footer cleanup.
+
+### 6. Navigation dan avatar isolation tests
+
+- `SessionNavigationPolicyTest`: 8 unit tests untuk authenticated Home, unauthenticated Login, initializing, recovery gate, duplicate state events, logout/auth loss, legacy checkout policy dan Firebase legacy entry. `AuthCallbackTest` yang ada tetap mencakup callback valid/invalid; policy tests tidak dimaksudkan sebagai Activity back-stack test.
+- `PrivateAvatarRequestGateTest`: 8 unit tests untuk owner/path validation, missing/invalid path, retry attempt, replacement, logout/account switch, respons A setelah B, path change saat request, serta invalidation saat Activity dihancurkan. Home dan Profile memakai gate tersebut untuk menolak publish token lama. Ini membuktikan policy token, bukan download Storage langsung atau lifecycle runtime Android.
+
+### 7. Real Storage bootstrap integration
+
+- Dua belas fixture tests lama dipertahankan dan dijalankan: `scripts/test_seed_catalog_images.py` — **12/12 pass**.
+- Ditambahkan `scripts/test_seed_catalog_images_integration.py` dan step Database CI pada stack Supabase disposable yang dibuat dari awal oleh workflow. Suite menjalankan script produksi dan memeriksa upload aktual dengan `x-upsert`, metadata PostgREST, public download dan byte equality, rerun idempotency, content-addressed immutable paths, metadata reconciliation, primary uniqueness, penolakan MIME/signature/size/vehicle invalid, anon upload/metadata mutation, object tidak terkait, serta kegagalan metadata tanpa cleanup objek lain.
+- Suite ini **belum dieksekusi terhadap server** pada environment ini. Docker API tidak tersedia; pemanggilan tanpa `SELAT_DISPOSABLE_SUPABASE=1` dilewati sebagai guard (`0 run, 1 skipped`). Jadi belum ada bukti lokal untuk Storage upload/upsert atau public retrieval baru. Workflow telah mengikat suite itu ke job Database CI, tetapi run workflow atas perubahan lokal belum ada.
+
+### 8. Supabase config, Android validation, dan CI
+
+- Supabase CLI `3.6.0` pada `supabase db lint` mengeluarkan warning bahwa `auth.email.secure_email_change` tidak dikenal dan diabaikan; `auth.email.enable_confirmations` juga disebut deprecated. Config double-confirm tidak diubah dan key pengganti tidak ditebak. History API 55/55 pada CI sebelumnya membuktikan dua alamat dikonfirmasi untuk versi Local Supabase pada run itu; runtime default/deployment lain belum terverifikasi. Ini tetap residual config issue non-critical.
+- Android matrix lengkap dijalankan setelah perubahan final untuk Firebase legacy dan Supabase migration: `assembleDebug`, `assembleRelease`, `testDebugUnitTest`, `lintDebug` di app/core. Keduanya **PASS**. Lint XML menghitung app 674 warning dan core 77 warning, tanpa error. Compiler juga melaporkan API deprecated dan Gradle memperingatkan fitur menuju Gradle 9.0.
+- JUnit XML pascaperubahan berisi app **53 test** dan core **52 test**, tanpa failure, error atau skipped. Baseline local report sebelum tambahan coverage adalah app 6/6 dan core 30/30. Supabase build matrix memakai URL/key dummy lokal saja.
+- `bash scripts/validate_android_build_config.sh false` dan `bash scripts/validate_android_build_config.sh true` keduanya **PASS**, termasuk precedence sources, generated BuildConfig types dan missing-configuration guard.
+- CI terbaru yang dapat diakses adalah dua run sukses di §1 pada commit `0251a63`. Belum ada run CI pada working tree ini karena tidak ada push/dispatch.
+- `supabase db lint` tidak dapat menyambung ke Postgres lokal (`ECONNREFUSED 127.0.0.1:54322`); Docker daemon juga tidak tersedia. pgTAP/Auth/Profile/Storage/Catalog API tidak dijalankan ulang. Angka 84 pgTAP, 55 Auth/Profile, 18 Storage, dan 57 Catalog (214 assertions total) adalah validation baseline historis CI sebelum perubahan lokal; tidak dilaporkan sebagai hasil baru.
+
+### 9. Developer smoke test, changed files, dan risiko
+
+- Tidak ada emulator/device terhubung (`adb devices -l` kosong). Developer smoke testing Home/Search/filter/detail/gallery/private avatar/profile/email/recovery/session/logout tidak dilakukan. UAT visual dan pengguna tetap pending.
+- Scope perubahan mencakup Auth/profile domain, catalog data source/repository, ViewModel, navigation/avatar guard, regression tests, bootstrap integration, CI, dan dokumentasi. Tidak ada APK, credential, akun, avatar, image, remote migration, reset, commit atau push yang ditambahkan.
+- Risiko yang tersisa: runtime Supabase Storage belum dijalankan lokal; Android Activity/Storage lifecycle hanya diverifikasi dengan unit policy tests; warning schema email secure change memerlukan pembuktian pada target Supabase runtime; CI terbaru belum memvalidasi diff lokal. Tidak ada failure unit/build/lint yang teramati pada matrix yang sudah selesai.
+
+**File inventory (48 files):**
+
+- Workflow: `.github/workflows/supabase-ci.yml`.
+- App source/build: `app/build.gradle`; `app/src/main/java/com/ppm/selat/SelatActivity.kt`; `app/src/main/java/com/ppm/selat/change_password/ChangePasswordActivity.kt`; `app/src/main/java/com/ppm/selat/change_password/ChangePasswordViewModel.kt`; `app/src/main/java/com/ppm/selat/change_password/PasswordRecoveryUiState.kt`; `app/src/main/java/com/ppm/selat/detail_profile/DetailProfileActivity.kt`; `app/src/main/java/com/ppm/selat/edit_profile/EditProfileActivity.kt`; `app/src/main/java/com/ppm/selat/edit_profile/EditProfileFeedback.kt`; `app/src/main/java/com/ppm/selat/edit_profile/EditProfileViewModel.kt`; `app/src/main/java/com/ppm/selat/home/CatalogHomeViewModel.kt`; `app/src/main/java/com/ppm/selat/home/HomeActivity.kt`; `app/src/main/java/com/ppm/selat/migration/SupabaseAccountActivity.kt`; `app/src/main/java/com/ppm/selat/navigation/SessionNavigationPolicy.kt`; `app/src/main/java/com/ppm/selat/profile/ProfileActivity.kt`; `app/src/main/java/com/ppm/selat/splash/SplashActivity.kt`; `app/src/main/java/com/ppm/selat/avatar/PrivateAvatarRequestGate.kt`.
+- App tests: `app/src/test/java/com/ppm/selat/MainDispatcherRule.kt`; `app/src/test/java/com/ppm/selat/avatar/PrivateAvatarRequestGateTest.kt`; `app/src/test/java/com/ppm/selat/change_password/PasswordRecoveryViewModelTest.kt`; `app/src/test/java/com/ppm/selat/edit_profile/EditProfileFeedbackTest.kt`; `app/src/test/java/com/ppm/selat/home/CatalogHomeViewModelTest.kt`; `app/src/test/java/com/ppm/selat/navigation/SessionNavigationPolicyTest.kt`.
+- Core source/build: `core/build.gradle`; `core/src/main/java/com/ppm/selat/core/data/AuthRepository.kt`; `core/src/main/java/com/ppm/selat/core/data/FirebaseBirthInformationMapper.kt`; `core/src/main/java/com/ppm/selat/core/data/SupabaseAuthRepository.kt`; `core/src/main/java/com/ppm/selat/core/data/SupabaseCarCatalogRepository.kt`; `core/src/main/java/com/ppm/selat/core/data/SupabaseCatalogRemoteDataSource.kt`; `core/src/main/java/com/ppm/selat/core/data/SupabaseProfileUpdate.kt`; `core/src/main/java/com/ppm/selat/core/data/source/local/UserLocalDataSource.kt`; `core/src/main/java/com/ppm/selat/core/data/source/remote/AuthDataSource.kt`; `core/src/main/java/com/ppm/selat/core/di/CoreModule.kt`; `core/src/main/java/com/ppm/selat/core/domain/model/BirthInformation.kt`; `core/src/main/java/com/ppm/selat/core/domain/model/UserData.kt`; `core/src/main/java/com/ppm/selat/core/domain/repository/IAuthRepository.kt`; `core/src/main/java/com/ppm/selat/core/domain/usecase/AuthInteractor.kt`; `core/src/main/java/com/ppm/selat/core/domain/usecase/AuthUseCase.kt`.
+- Core tests: `core/src/test/java/com/ppm/selat/core/data/SupabaseCarCatalogRepositoryTest.kt`; `core/src/test/java/com/ppm/selat/core/data/SupabaseCatalogSdkQueryTest.kt`; `core/src/test/java/com/ppm/selat/core/domain/BirthInformationTest.kt`.
+- Scripts/config/docs: `gradle/libs.versions.toml`; `scripts/seed_catalog_images.py`; `scripts/test_seed_catalog_images.py`; `scripts/test_seed_catalog_images_integration.py`; `docs/database/LOCAL_CATALOG_SETUP.md`; `docs/modernization/PHASE_5_1_FINAL_UAT_CHECKLIST.md`; `docs/modernization/PHASE_5_1_UI_RESTORATION_AND_CATALOG_REMEDIATION_REPORT.md`.
+
+### 10. Acceptance dan readiness
+
+- **Lulus melalui source dan unit tests:** date separation/ISO/atomic payload/Firebase mapping; recovery identity/loading/retry/cancel; Secure Email Change feedback; dedicated production repository tests; SDK encoded-query test; ViewModel debounce/filter/pagination/stale/cancellation tests; navigation policy; avatar request ownership gate; 12 fixture bootstrap tests; Android two-mode build/test/lint matrix dan dua BuildConfig validations.
+- **Tersedia tetapi menunggu environment/CI:** real Supabase bootstrap integration, database/API reruns, dan CI pada perubahan lokal.
+- **UAT:** **PENDING USER VALIDATION**. UAT tidak diminta selama pekerjaan ini dan visual approval belum dilakukan.
+- **Status implementasi:** **IMPLEMENTATION COMPLETE — PENDING UAT AND CI VERIFICATION**. Firebase/Supabase matrix dan BuildConfig validation pada §8 lulus; CI yang mencakup working tree lokal belum tersedia.
+- **Phase 6:** **NOT READY FOR PHASE 6** sampai UAT dan visual approval selesai serta perubahan mendapat CI terbaru. Phase 6 tidak dimulai.
+
+Recommended commit: `fix: resolve profile regressions and complete automated validation`.

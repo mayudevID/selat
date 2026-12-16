@@ -2,6 +2,7 @@ package com.ppm.selat.core.data.source.local
 
 import android.content.SharedPreferences
 import com.ppm.selat.core.domain.model.UserData
+import com.ppm.selat.core.domain.model.BirthInformation
 import com.ppm.selat.core.domain.result.Resource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
@@ -76,13 +77,19 @@ class UserLocalDataSource(private val sharedPreferences: SharedPreferences) {
         val photoUrl: String? = null,
         val phone: String? = null,
         val pendingEmail: String? = null,
+        val birthPlace: String? = null,
+        val birthDate: String? = null,
     ) {
-        fun toDomain() = UserData(id, name, placeDateOfBirth, email, job, address, photoUrl, phone, pendingEmail)
+        fun toDomain() = UserData(
+            id, name, placeDateOfBirth, email, job, address, photoUrl, phone, pendingEmail,
+            BirthInformation.fromDatabase(birthPlace, birthDate)
+        )
 
         companion object {
             fun from(user: UserData) = UserDataStorage(
                 user.id, user.name, user.placeDateOfBirth, user.email,
-                user.job, user.address, user.photoUrl, user.phone, user.pendingEmail
+                user.job, user.address, user.photoUrl, user.phone, user.pendingEmail,
+                user.birthInformation?.birthPlace, user.birthInformation?.toDatabaseDate()
             )
         }
     }

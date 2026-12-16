@@ -11,6 +11,8 @@ import com.ppm.selat.core.data.AuthRepository
 import com.ppm.selat.core.BuildConfig
 import com.ppm.selat.core.data.SupabaseAuthRepository
 import com.ppm.selat.core.data.SupabaseCarCatalogRepository
+import com.ppm.selat.core.data.SupabaseCatalogRemoteDataSource
+import com.ppm.selat.core.data.CatalogRemoteDataSource
 import com.ppm.selat.core.data.CarRepository
 import com.ppm.selat.core.data.PaymentRepository
 import com.ppm.selat.core.data.RegionRepository
@@ -91,6 +93,7 @@ val repositoryModule = module {
     }
 
     if (BuildConfig.SUPABASE_AUTH_ENABLED) {
+        single<CatalogRemoteDataSource> { SupabaseCatalogRemoteDataSource(get()) }
         single<ICarCatalogRepository> { SupabaseCarCatalogRepository(get()) }
     }
 
