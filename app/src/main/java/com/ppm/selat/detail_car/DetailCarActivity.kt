@@ -69,7 +69,11 @@ class DetailCarActivity : SelatActivity() {
     }
 
     private fun setUpSupabaseDetail() {
-        binding.mapsDisplay.visibility = View.GONE
+        binding.mapsDisplay.visibility = View.VISIBLE
+        binding.mapsDisplay.setOnClickListener {
+            startActivity(Intent(this, LocationCarActivity::class.java)
+                .putExtra(LocationCarActivity.EXTRA_RENTAL_LOCATIONS, true))
+        }
         binding.statusCar.visibility = View.GONE
         binding.payButton.visibility = View.GONE
         binding.location.text = "Deskripsi"
@@ -113,12 +117,28 @@ class DetailCarActivity : SelatActivity() {
                     binding.location.visibility = if (description) View.VISIBLE else View.GONE
                     binding.desc4.visibility = if (description) View.VISIBLE else View.GONE
                     binding.logoBrand.visibility = View.GONE
-                    Glide.with(this)
-                        .load(car.primaryImage?.publicUrl)
-                        .placeholder(R.drawable.ic_catalog_placeholder)
-                        .error(R.drawable.ic_catalog_placeholder)
-                        .centerCrop()
-                        .into(binding.bigImageCar)
+                    val gallery = com.ppm.selat.core.domain.model.CatalogGallery.ordered(car.images)
+                    val primaryIndex = com.ppm.selat.core.domain.model.CatalogGallery.primaryIndex(gallery)
+                    var selectedImage = primaryIndex
+                    fun showGalleryImage() {
+                        val image = gallery.getOrNull(selectedImage)
+                        binding.bigImageCar.contentDescription = if (gallery.size > 1) {
+                            "Foto kendaraan ${selectedImage + 1} dari ${gallery.size}; ketuk untuk foto berikutnya"
+                        } else "Foto kendaraan"
+                        Glide.with(this)
+                            .load(image?.publicUrl)
+                            .placeholder(R.drawable.ic_catalog_placeholder)
+                            .error(R.drawable.ic_catalog_placeholder)
+                            .centerCrop()
+                            .into(binding.bigImageCar)
+                    }
+                    binding.bigImageCar.setOnClickListener {
+                        if (gallery.size > 1) {
+                            selectedImage = (selectedImage + 1) % gallery.size
+                            showGalleryImage()
+                        }
+                    }
+                    showGalleryImage()
                 }
                 is CatalogResource.Error -> {
                     binding.loadBigImageCar.visibility = View.GONE

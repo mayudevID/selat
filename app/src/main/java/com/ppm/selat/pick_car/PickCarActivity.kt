@@ -27,6 +27,7 @@ import com.ppm.selat.core.domain.result.Resource as CatalogResource
 import com.ppm.selat.search_car.CatalogSearchAdapter
 import com.ppm.selat.migration.SupabaseAccountActivity
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.snackbar.Snackbar
 
 
 class PickCarActivity : SelatActivity() {
@@ -47,6 +48,7 @@ class PickCarActivity : SelatActivity() {
     private var selectedVehicleType: String? = null
     private var updatingCatalogFilters = false
     private var catalogItemCount = 0
+    private var paginationSnackbar: Snackbar? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -72,10 +74,12 @@ class PickCarActivity : SelatActivity() {
     }
 
     private fun setupSupabasePickCar(savedInstanceState: Bundle?) {
-        selectedManufacturerId = savedInstanceState?.getString(STATE_MANUFACTURER)
-            ?: intent.getStringExtra(EXTRA_MANUFACTURER_ID)
-        selectedVehicleType = savedInstanceState?.getString(STATE_TYPE)
-            ?: intent.getStringExtra(EXTRA_VEHICLE_TYPE)?.lowercase()
+        selectedManufacturerId = if (savedInstanceState?.containsKey(STATE_MANUFACTURER) == true) {
+            savedInstanceState.getString(STATE_MANUFACTURER)
+        } else intent.getStringExtra(EXTRA_MANUFACTURER_ID)
+        selectedVehicleType = if (savedInstanceState?.containsKey(STATE_TYPE) == true) {
+            savedInstanceState.getString(STATE_TYPE)?.trim()?.lowercase()
+        } else intent.getStringExtra(EXTRA_VEHICLE_TYPE)?.trim()?.lowercase()
         binding.typeCarRecent.text = selectedVehicleType?.replaceFirstChar(Char::uppercase) ?: "Semua tipe"
         setAppBarTitle()
         binding.rvListManufacturerCarToPick.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
@@ -128,7 +132,7 @@ class PickCarActivity : SelatActivity() {
         catalogViewModel.vehicleTypes.observe(this) { state ->
             if (state is CatalogResource.Success) {
                 val previous = selectedVehicleType
-                val values = state.data.orEmpty()
+                val values = state.data.orEmpty().map { it.trim().lowercase() }.filter(String::isNotEmpty).distinct().sorted()
                 vehicleTypes = listOf(null) + values
                 val labels = listOf("Semua tipe") + values.map { it.replaceFirstChar(Char::uppercase) }
                 val position = vehicleTypes.indexOf(previous).coerceAtLeast(0)
@@ -174,11 +178,13 @@ class PickCarActivity : SelatActivity() {
         }
         catalogViewModel.paginationError.observe(this) { message ->
             if (message != null) {
-                binding.typeTarget.text = "$message · ketuk untuk mencoba lagi"
-                binding.nsvDataMissing.visibility = View.VISIBLE
-                binding.typeTarget.setOnClickListener { catalogViewModel.retryLoadMore() }
+                paginationSnackbar?.dismiss()
+                paginationSnackbar = Snackbar.make(binding.rvListAvailableCarToPick, message, Snackbar.LENGTH_INDEFINITE)
+                    .setAction("Coba lagi") { catalogViewModel.retryLoadMore() }
+                paginationSnackbar?.show()
             } else {
-                binding.typeTarget.setOnClickListener(null)
+                paginationSnackbar?.dismiss()
+                paginationSnackbar = null
             }
         }
         catalogViewModel.loadManufacturers()
@@ -193,8 +199,8 @@ class PickCarActivity : SelatActivity() {
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
-        selectedManufacturerId?.let { outState.putString(STATE_MANUFACTURER, it) }
-        selectedVehicleType?.let { outState.putString(STATE_TYPE, it) }
+        outState.putString(STATE_MANUFACTURER, selectedManufacturerId)
+        outState.putString(STATE_TYPE, selectedVehicleType)
         super.onSaveInstanceState(outState)
     }
 

@@ -1,6 +1,7 @@
 name: Supabase Database CI
 
 on:
+  workflow_dispatch:
   push:
     branches: [main]
     paths:
@@ -8,6 +9,7 @@ on:
       - 'scripts/test_supabase_storage.py'
       - 'scripts/test_supabase_catalog.py'
       - 'scripts/seed_catalog_images.py'
+      - 'scripts/test_seed_catalog_images.py'
       - 'scripts/test_supabase_auth_profile.py'
       - 'scripts/validate_android_build_config.sh'
       - '.github/workflows/supabase-ci.yml'
@@ -18,6 +20,7 @@ on:
       - 'scripts/test_supabase_storage.py'
       - 'scripts/test_supabase_catalog.py'
       - 'scripts/seed_catalog_images.py'
+      - 'scripts/test_seed_catalog_images.py'
       - 'scripts/test_supabase_auth_profile.py'
       - 'scripts/validate_android_build_config.sh'
       - '.github/workflows/supabase-ci.yml'
@@ -53,6 +56,8 @@ jobs:
         run: supabase db lint --schema public --fail-on error
       - name: Run database tests
         run: supabase test db
+      - name: Run catalog image bootstrap execution tests
+        run: python3 scripts/test_seed_catalog_images.py
       - name: Run local Storage API integration tests
         run: |
           env_file="$(mktemp)"

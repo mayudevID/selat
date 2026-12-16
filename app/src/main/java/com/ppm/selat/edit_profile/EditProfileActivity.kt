@@ -194,7 +194,7 @@ class EditProfileActivity : SelatActivity() {
                     }
                 }
             } else {
-                if (editProfileViewModel.editMode == TypeDataEdit.EMAIL) {
+                if (editProfileViewModel.editMode == TypeDataEdit.EMAIL && !com.ppm.selat.BuildConfig.SUPABASE_AUTH_ENABLED) {
                     showPinConfirm()
                 } else if (editProfileViewModel.editMode == TypeDataEdit.PDOB) {
                     val dateTemp = editProfileViewModel.dateBirth.value

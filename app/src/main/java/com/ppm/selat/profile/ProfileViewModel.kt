@@ -19,6 +19,7 @@ class ProfileViewModel(private val authUseCase: AuthUseCase) : ViewModel() {
         authUseCase.updateProfile(field, value, "").asLiveData()
     fun updateProfile(update: ProfileUpdate) = authUseCase.updateProfile(update).asLiveData()
     fun downloadAvatar() = authUseCase.downloadAvatar().asLiveData()
+    fun downloadAvatarFlow() = authUseCase.downloadAvatar()
     fun updatePassword(password: String) = authUseCase.updatePassword(password).asLiveData()
     fun processAuthCallback(code: String, recoveryFlow: Boolean = false) =
         authUseCase.processAuthCallback(code, recoveryFlow).asLiveData()

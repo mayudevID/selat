@@ -5,6 +5,7 @@ import com.ppm.selat.SelatActivity
 import android.app.AlertDialog
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
@@ -30,13 +31,23 @@ import com.ppm.selat.security.SecurityActivity
 import com.ppm.selat.startLoadingDialog
 import com.ppm.selat.terms_conditions.TermsConditionsActivity
 import com.ppm.selat.transaction.TransactionActivity
+import com.ppm.selat.location_car.LocationCarActivity
+import com.ppm.selat.change_password.ChangePasswordActivity
 import com.ppm.selat.core.domain.model.AuthenticationState
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.collect
+import com.ppm.selat.core.domain.result.Resource as AvatarResource
 import org.koin.androidx.viewmodel.ext.android.viewModel
 
 class ProfileActivity : SelatActivity() {
 
     private val profileViewModel: ProfileViewModel by viewModel()
     private lateinit var binding: ActivityProfileBinding
+    private var avatarRequest: Job? = null
+    private var avatarOwner: String? = null
+    private var avatarPath: String? = null
 
     private val cropImage = registerForActivityResult(CropImageContract()) { result ->
         if (result.isSuccessful) {
@@ -79,20 +90,74 @@ class ProfileActivity : SelatActivity() {
     private fun hideUnsupportedSupabaseEntries() {
         listOf(
             binding.freeUser,
-            binding.keamananIcon, binding.keamananText, binding.keamananButton, binding.border1,
-            binding.transaksiIcon, binding.transaksiText, binding.transaksiButton, binding.bigBorder2,
+            binding.border1,
             binding.pembayaranIcon, binding.pembayaranText, binding.pembayaranButton, binding.bigBorder4,
         ).forEach { it.visibility = android.view.View.GONE }
+        binding.keamananText.text = "Ubah kata sandi"
+        binding.transaksiText.text = "Lokasi rental"
+        binding.transaksiIcon.setImageResource(R.drawable.ic_baseline_location_on_24)
     }
 
     private fun setUpProfile() {
-        profileViewModel.userDataStream.observe(this) {
-            binding.userName.text = it.name
-            Glide.with(this)
-                .load(it.photoUrl)
-                .diskCacheStrategy(DiskCacheStrategy.ALL)
-                .into(binding.circleImageView)
+        profileViewModel.userDataStream.observe(this) { user ->
+            binding.userName.text = user.name
+            if (!com.ppm.selat.BuildConfig.SUPABASE_AUTH_ENABLED) {
+                Glide.with(this).load(user.photoUrl).diskCacheStrategy(DiskCacheStrategy.ALL)
+                    .placeholder(com.ppm.selat.core.R.drawable.temp_pp)
+                    .error(com.ppm.selat.core.R.drawable.temp_pp).into(binding.circleImageView)
+                return@observe
+            }
+            if (avatarOwner != user.id) {
+                avatarRequest?.cancel()
+                avatarOwner = user.id
+                avatarPath = null
+                binding.circleImageView.setImageResource(com.ppm.selat.core.R.drawable.temp_pp)
+            }
+            val path = user.photoUrl?.takeIf(String::isNotBlank)
+            if (path == null) {
+                avatarRequest?.cancel()
+                avatarPath = null
+                binding.circleImageView.setImageResource(com.ppm.selat.core.R.drawable.temp_pp)
+                return@observe
+            }
+            val ownerId = user.id ?: return@observe
+            if (avatarPath != path) requestPrivateAvatar(ownerId, path)
         }
+        binding.circleImageView.setOnClickListener {
+            val user = profileViewModel.userDataStream.value
+            val path = user?.photoUrl?.takeIf(String::isNotBlank)
+            val ownerId = user?.id
+            if (com.ppm.selat.BuildConfig.SUPABASE_AUTH_ENABLED && ownerId != null && path != null) {
+                avatarPath = null
+                binding.circleImageView.setImageResource(com.ppm.selat.core.R.drawable.temp_pp)
+                requestPrivateAvatar(ownerId, path)
+            }
+        }
+    }
+
+    private fun requestPrivateAvatar(ownerId: String, path: String) {
+        avatarRequest?.cancel()
+        avatarRequest = lifecycleScope.launch {
+            profileViewModel.downloadAvatarFlow().collect { result ->
+                val current = profileViewModel.userDataStream.value
+                if (current == null || current.id != ownerId || current.photoUrl != path || avatarOwner != ownerId) return@collect
+                when (result) {
+                    is AvatarResource.Success<*> -> {
+                        val bytes = result.data as? ByteArray ?: return@collect
+                        val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return@collect
+                        binding.circleImageView.setImageBitmap(bitmap)
+                        avatarPath = path
+                    }
+                    is AvatarResource.Error<*> -> binding.circleImageView.setImageResource(com.ppm.selat.core.R.drawable.temp_pp)
+                    is AvatarResource.Loading<*> -> Unit
+                }
+            }
+        }
+    }
+
+    override fun onDestroy() {
+        avatarRequest?.cancel()
+        super.onDestroy()
     }
 
     private fun setUpListener() {
@@ -111,8 +176,7 @@ class ProfileActivity : SelatActivity() {
         binding.dataPribadiButton.setOnClickListener {
             val intent = Intent(
                 this@ProfileActivity,
-                if (com.ppm.selat.BuildConfig.SUPABASE_AUTH_ENABLED) com.ppm.selat.migration.SupabaseAccountActivity::class.java
-                else DetailProfileActivity::class.java
+                DetailProfileActivity::class.java
             )
             startActivity(intent)
         }
@@ -128,7 +192,7 @@ class ProfileActivity : SelatActivity() {
         }
 
         binding.keamananButton.setOnClickListener {
-            val intent = Intent(this@ProfileActivity, SecurityActivity::class.java)
+            val intent = Intent(this@ProfileActivity, if (com.ppm.selat.BuildConfig.SUPABASE_AUTH_ENABLED) ChangePasswordActivity::class.java else SecurityActivity::class.java)
             startActivity(intent)
         }
 
@@ -145,7 +209,9 @@ class ProfileActivity : SelatActivity() {
         }
 
         binding.transaksiButton.setOnClickListener {
-            val intent = Intent(this@ProfileActivity, TransactionActivity::class.java)
+            val intent = if (com.ppm.selat.BuildConfig.SUPABASE_AUTH_ENABLED) {
+                Intent(this@ProfileActivity, LocationCarActivity::class.java).putExtra(LocationCarActivity.EXTRA_RENTAL_LOCATIONS, true)
+            } else Intent(this@ProfileActivity, TransactionActivity::class.java)
             startActivity(intent)
         }
     }

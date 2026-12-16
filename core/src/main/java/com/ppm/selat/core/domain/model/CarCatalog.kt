@@ -5,6 +5,14 @@ data class CatalogManufacturer(val id: String, val name: String, val slug: Strin
 
 data class CatalogCarImage(val id: String, val publicUrl: String, val sortOrder: Int, val isPrimary: Boolean)
 
+object CatalogGallery {
+    fun ordered(images: List<CatalogCarImage>): List<CatalogCarImage> =
+        images.sortedWith(compareBy<CatalogCarImage> { it.sortOrder }.thenBy { it.id })
+
+    fun primaryIndex(images: List<CatalogCarImage>): Int =
+        images.indexOfFirst { it.isPrimary }.takeIf { it >= 0 } ?: 0
+}
+
 data class CarCatalogItem(
     val id: String,
     val manufacturer: CatalogManufacturer,

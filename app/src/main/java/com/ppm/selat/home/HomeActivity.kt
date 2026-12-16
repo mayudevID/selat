@@ -113,7 +113,13 @@ class HomeActivity : SelatActivity() {
                 avatarRequest?.cancel()
                 binding.profileImage.setImageResource(com.ppm.selat.core.R.drawable.temp_pp)
             }
-            val path = user.photoUrl?.takeIf(String::isNotBlank) ?: return@observe
+            val path = user.photoUrl?.takeIf(String::isNotBlank)
+            if (path == null) {
+                avatarRequest?.cancel()
+                avatarPath = null
+                binding.profileImage.setImageResource(com.ppm.selat.core.R.drawable.temp_pp)
+                return@observe
+            }
             val ownerId = user.id ?: return@observe
             if (avatarPath == path) return@observe
             avatarRequest?.cancel()

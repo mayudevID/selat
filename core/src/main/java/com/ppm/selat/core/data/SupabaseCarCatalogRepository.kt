@@ -57,10 +57,29 @@ class SupabaseCarCatalogRepository(private val client: SupabaseClient) : ICarCat
         // PostgREST cannot OR a root-table field with a related-table field. Resolve
         // matching active manufacturer UUIDs, then use a typed OR on cars columns.
         val matchingManufacturerIds = if (normalizedQuery.isEmpty()) emptyList() else {
-            client.from("manufacturers").select(Columns.raw("id")) {
-                filter { ilike("name", likePattern) }
-                limit(100)
-            }.decodeList<IdRow>().map { it.id.uuid() }
+            val ids = mutableListOf<String>()
+            var offset = 0L
+            val pageSize = 200L
+            while (true) {
+                val page = client.from("manufacturers").select(Columns.raw("id")) {
+                    filter { eq("is_active", true); ilike("name", likePattern) }
+                    order("id", Order.ASCENDING)
+                    range(offset, offset + pageSize - 1)
+                }.decodeList<IdRow>()
+                ids += page.map { it.id.uuid() }
+                if (page.size.toLong() < pageSize) break
+                offset += pageSize
+                if (offset >= MAX_MANUFACTURER_SCAN) {
+                    val hasMore = client.from("manufacturers").select(Columns.raw("id")) {
+                        filter { eq("is_active", true); ilike("name", likePattern) }
+                        order("id", Order.ASCENDING)
+                        range(offset, offset)
+                    }.decodeList<IdRow>().isNotEmpty()
+                    if (hasMore) throw IllegalStateException("Catalog manufacturer search exceeded its safety bound.")
+                    break
+                }
+            }
+            ids
         }
         val rows = client.from("cars").select(
             Columns.raw("id,name,vehicle_type,production_year,transmission,fuel_type,seating_capacity,daily_rate,description,manufacturer:manufacturers!inner(id,name,slug),images:car_images(id,storage_path,sort_order,is_primary,is_published)")
@@ -120,7 +139,16 @@ class SupabaseCarCatalogRepository(private val client: SupabaseClient) : ICarCat
             error is kotlinx.serialization.SerializationException -> AppError.InvalidData
             else -> AppError.Unknown
         }
-        emit(Resource.Error(error.message ?: "Katalog tidak dapat dimuat.", error = appError))
+        val message = when (appError) {
+            AppError.NotFound -> "Kendaraan tidak ditemukan."
+            AppError.Validation -> "Permintaan katalog tidak valid."
+            AppError.Timeout -> "Katalog terlalu lama merespons. Coba lagi."
+            AppError.NetworkUnavailable -> "Katalog tidak dapat dijangkau. Periksa koneksi lalu coba lagi."
+            AppError.Unauthorized -> "Sesi perlu diperbarui sebelum katalog dapat dimuat."
+            AppError.InvalidData -> "Data katalog tidak dapat dibaca."
+            else -> "Katalog belum dapat dimuat. Coba lagi."
+        }
+        emit(Resource.Error(message, error = appError))
     }
 
     private fun String.uuid(): String {
@@ -166,5 +194,8 @@ class SupabaseCarCatalogRepository(private val client: SupabaseClient) : ICarCat
         @SerialName("is_published") val is_published: Boolean,
     )
 
-    private companion object { val UUID_PATTERN = Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$") }
+    private companion object {
+        const val MAX_MANUFACTURER_SCAN = 5_000L
+        val UUID_PATTERN = Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
+    }
 }

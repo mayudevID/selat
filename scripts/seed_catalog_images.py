@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import mimetypes
 import os
@@ -55,6 +56,16 @@ def main() -> int:
     if not isinstance(entries, list) or not entries:
         raise SystemExit("Manifest must be a non-empty JSON array.")
     api = Api(endpoint, key)
+    declared_primaries: set[str] = set()
+    for entry in entries:
+        car_id = str(uuid.UUID(entry["car_id"]))
+        is_primary = entry.get("primary", False)
+        if not isinstance(is_primary, bool):
+            raise SystemExit("The primary field must be true or false.")
+        if is_primary and car_id in declared_primaries:
+            raise SystemExit(f"More than one primary image was supplied for car {car_id}.")
+        if is_primary:
+            declared_primaries.add(car_id)
     primary_by_car: set[str] = set()
     for entry in entries:
         car_id = str(uuid.UUID(entry["car_id"]))
@@ -85,7 +96,10 @@ def main() -> int:
         if is_primary:
             primary_by_car.add(car_id)
 
-        image_id = str(uuid.uuid5(NAMESPACE, f"{car_id}:{file_path.name}"))
+        # Include content so replacing a file under the same filename creates a
+        # new immutable object instead of silently overwriting a published image.
+        content_hash = hashlib.sha256(payload).hexdigest()
+        image_id = str(uuid.uuid5(NAMESPACE, f"{car_id}:{file_path.name}:{content_hash}"))
         storage_path = f"{car_id}/{image_id}{file_path.suffix.lower()}"
         # Check the car before uploading. Only active seeded/catalog entries are eligible.
         car_query = urllib.parse.urlencode({"select": "id", "id": f"eq.{car_id}", "is_active": "eq.true", "limit": "1"})
@@ -105,15 +119,30 @@ def main() -> int:
         if not 200 <= status < 300:
             raise SystemExit(f"Storage upload failed for {storage_path} (HTTP {status}); metadata was not published.")
 
-        existing_query = urllib.parse.urlencode({"select": "id,car_id,storage_path", "id": f"eq.{image_id}", "limit": "1"})
+        existing_query = urllib.parse.urlencode({"select": "id,car_id,storage_path,image_type,sort_order,is_primary,is_published", "id": f"eq.{image_id}", "limit": "1"})
         status, body = api.request("GET", f"/rest/v1/car_images?{existing_query}")
         if status != 200:
             raise SystemExit(f"Could not check image metadata for {storage_path} (HTTP {status}).")
         existing = json.loads(body)
         if existing:
-            if existing[0] != {"id": image_id, "car_id": car_id, "storage_path": storage_path}:
+            if any(existing[0].get(key) != value for key, value in {
+                "id": image_id, "car_id": car_id, "storage_path": storage_path,
+            }.items()):
                 raise SystemExit(f"Deterministic metadata ID already belongs to another row: {image_id}.")
-            print(f"Already present: {storage_path}")
+            # Manifest edits intentionally reconcile metadata for this exact
+            # content-addressed object. Storage objects and unrelated rows stay untouched.
+            update = {
+                "image_type": "exterior", "sort_order": sort_order,
+                "is_primary": is_primary, "is_published": True,
+            }
+            if any(existing[0].get(key) != value for key, value in update.items()):
+                update_query = urllib.parse.urlencode({"id": f"eq.{image_id}", "car_id": f"eq.{car_id}"})
+                status, _ = api.request("PATCH", f"/rest/v1/car_images?{update_query}", json.dumps(update).encode(), "application/json")
+                if not 200 <= status < 300:
+                    raise SystemExit(f"Could not reconcile metadata for {storage_path} (HTTP {status}).")
+                print(f"Metadata updated: {storage_path}")
+            else:
+                print(f"Already present: {storage_path}")
             continue
 
         row = {

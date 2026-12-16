@@ -27,6 +27,8 @@ class CatalogHomeViewModel(auth: AuthUseCase, private val catalog: CarCatalogUse
     private var generation = 0
     private var nextOffset: Int? = null
     private var loadingMore = false
+    private val mutablePaginationLoading = MutableStateFlow(false)
+    val paginationLoading = mutablePaginationLoading.asLiveData()
     private val mutablePaginationError = MutableStateFlow<String?>(null)
     val paginationError = mutablePaginationError.asLiveData()
     private var manufacturerRequest: Job? = null
@@ -52,6 +54,7 @@ class CatalogHomeViewModel(auth: AuthUseCase, private val catalog: CarCatalogUse
         currentFilter = filter
         nextOffset = null
         loadingMore = false
+        mutablePaginationLoading.value = false
         mutablePaginationError.value = null
         val ownGeneration = ++generation
         request?.cancel()
@@ -72,6 +75,7 @@ class CatalogHomeViewModel(auth: AuthUseCase, private val catalog: CarCatalogUse
         request = null
         nextOffset = null
         loadingMore = false
+        mutablePaginationLoading.value = false
         currentFilter = CarCatalogFilter()
         mutablePaginationError.value = null
         mutableCars.value = Resource.Success(CarCatalogPage(emptyList(), null))
@@ -81,6 +85,7 @@ class CatalogHomeViewModel(auth: AuthUseCase, private val catalog: CarCatalogUse
         val offset = nextOffset ?: return
         if (loadingMore || mutablePaginationError.value != null) return
         loadingMore = true
+        mutablePaginationLoading.value = true
         mutablePaginationError.value = null
         val ownGeneration = generation
         request = viewModelScope.launch {
@@ -96,9 +101,11 @@ class CatalogHomeViewModel(auth: AuthUseCase, private val catalog: CarCatalogUse
                             mutableCars.value = Resource.Success(CarCatalogPage(combined, page.nextOffset))
                         }
                         loadingMore = false
+                        mutablePaginationLoading.value = false
                     }
                     is Resource.Error -> {
                         loadingMore = false
+                        mutablePaginationLoading.value = false
                         mutablePaginationError.value = state.message ?: "Halaman berikutnya gagal dimuat."
                     }
                     is Resource.Loading -> Unit

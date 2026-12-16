@@ -10,6 +10,8 @@ import com.ppm.selat.core.utils.putExtra
 import com.ppm.selat.databinding.ActivityDetailProfileBinding
 import com.ppm.selat.edit_profile.EditAddressActivity
 import com.ppm.selat.edit_profile.EditProfileActivity
+import com.ppm.selat.auth.login.LoginActivity
+import com.ppm.selat.core.domain.model.AuthenticationState
 import kotlinx.coroutines.launch
 import org.koin.androidx.viewmodel.ext.android.viewModel
 
@@ -17,17 +19,40 @@ class DetailProfileActivity : SelatActivity() {
 
     private val detailProfileViewModel: DetailProfileViewModel by viewModel()
     private lateinit var binding: ActivityDetailProfileBinding
+    private var profileLoadStarted = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (blockLegacyCatalogFlow(com.ppm.selat.migration.SupabaseAccountActivity::class.java)) return
         binding = ActivityDetailProfileBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
         supportActionBar?.hide()
 
-        setUpData()
+        if (com.ppm.selat.BuildConfig.SUPABASE_AUTH_ENABLED) {
+            detailProfileViewModel.authenticationState().observe(this) { state ->
+                when (state) {
+                    is AuthenticationState.Authenticated -> loadProfileOnce()
+                    AuthenticationState.Initializing, null -> Unit
+                    AuthenticationState.PasswordRecovery -> {
+                        startActivity(Intent(this, com.ppm.selat.migration.SupabaseAccountActivity::class.java))
+                        finish()
+                    }
+                    else -> {
+                        startActivity(Intent(this, LoginActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+                        finish()
+                    }
+                }
+            }
+        }
+
+        if (!com.ppm.selat.BuildConfig.SUPABASE_AUTH_ENABLED) loadProfileOnce()
         setUpListener()
+    }
+
+    private fun loadProfileOnce() {
+        if (profileLoadStarted) return
+        profileLoadStarted = true
+        setUpData()
     }
 
     private fun setUpData() {

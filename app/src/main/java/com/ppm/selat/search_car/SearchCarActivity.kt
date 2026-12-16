@@ -129,12 +129,20 @@ class SearchCarActivity : SelatActivity() {
             }
         }
         catalogViewModel.paginationError.observe(this) { message ->
-            val text = binding.dataSearchInit.findViewById<TextView>(com.ppm.selat.R.id.catalog_search_message)
             if (message != null) {
-                showCatalogMessage("$message Ketuk untuk mencoba kembali.")
-                text.setOnClickListener { catalogViewModel.retryLoadMore() }
+                binding.paginationFooter.text = "$message · Ketuk untuk mencoba kembali"
+                binding.paginationFooter.visibility = View.VISIBLE
+                binding.paginationFooter.setOnClickListener { catalogViewModel.retryLoadMore() }
             } else {
-                text.setOnClickListener(null)
+                binding.paginationFooter.visibility = View.GONE
+                binding.paginationFooter.setOnClickListener(null)
+            }
+        }
+        catalogViewModel.paginationLoading.observe(this) { loading ->
+            if (loading) {
+                binding.paginationFooter.text = "Memuat kendaraan berikutnya..."
+                binding.paginationFooter.visibility = View.VISIBLE
+                binding.paginationFooter.setOnClickListener(null)
             }
         }
         setEmpty()

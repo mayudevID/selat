@@ -31,4 +31,37 @@
 
     </androidx.cardview.widget.CardView>
 
+    <TextView
+        android:id="@+id/location_title"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|center_horizontal"
+        android:layout_marginTop="48dp"
+        android:paddingHorizontal="18dp"
+        android:paddingVertical="10dp"
+        android:background="@drawable/bg_dialog_border"
+        android:text="Lokasi Rental"
+        android:textColor="@color/black"
+        android:textStyle="bold"
+        android:visibility="gone" />
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:layout_margin="16dp"
+        android:background="@drawable/bg_dialog_border"
+        android:elevation="8dp"
+        android:maxHeight="220dp"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/location_list"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:padding="16dp"
+            android:textColor="@color/black"
+            android:textSize="13sp" />
+    </ScrollView>
+
 </FrameLayout>

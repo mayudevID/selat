@@ -14,9 +14,14 @@ trap 'rm -rf "$temp_project"' EXIT
 # Copy tracked source plus intentional untracked files into an isolated project.
 # Ignored local.properties, local build outputs, and user credentials are omitted.
 git -C "$source_project" ls-files --cached --others --exclude-standard -z > "$temp_project/.file-list"
-tar -C "$source_project" --null -T "$temp_project/.file-list" -cf - |
+while IFS= read -r -d '' source_file; do
+  if [[ -e "$source_project/$source_file" ]]; then
+    printf '%s\0' "$source_file"
+  fi
+done < "$temp_project/.file-list" > "$temp_project/.existing-file-list"
+tar -C "$source_project" --null -T "$temp_project/.existing-file-list" -cf - |
   tar -xf - -C "$temp_project"
-rm -f "$temp_project/.file-list"
+rm -f "$temp_project/.file-list" "$temp_project/.existing-file-list"
 
 sdk_dir="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
 if [[ -z "$sdk_dir" && -f "$source_project/local.properties" ]]; then

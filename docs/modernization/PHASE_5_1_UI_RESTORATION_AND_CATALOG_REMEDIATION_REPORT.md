@@ -148,3 +148,61 @@ File dihapus: `app/src/main/java/com/ppm/selat/home/CatalogDetailActivity.kt` da
 ## 9. Phase 6 readiness
 
 **NOT READY FOR PHASE 6.** Home/Search/Detail original terhubung dan jalur emulator utama berhasil; PickCar dan Profile juga memakai presentation original pada Supabase source. Location masih memakai layar sementara. Android matrix dua mode dan database/API regression 214 assertions lulus. Dedicated catalog tests, image bootstrap, screenshot baseline/user visual approval dan GitHub Actions belum tersedia. Tidak ada klaim parity penuh.
+
+## Phase 5.1 Targeted Completion — 16 Desember 2026
+
+### Baseline dan verifikasi temuan sebelumnya
+
+- HEAD awal: `cfd6ff8f020f2dfe45c88709eee47cee97c8c7c5` (`fix: restore original Selat UI and harden catalog integration.`), branch `main`, working tree bersih.
+- Membaca laporan Phase 4.1, Phase 5, laporan ini, Local Catalog Setup, RLS Policy Matrix, dan Storage Design.
+- Temuan yang diverifikasi: Profile memuat `photoUrl` sebagai URL Glide; Detail hanya memakai `primaryImage`; lokasi umum masih Activity sementara; edit data Supabase masuk account shell; pagination Search menyembunyikan hasil; PickCar tidak menyimpan pilihan null; manufacturer lookup memakai limit 100; error repository membawa `exception.message`; bootstrap ID hanya berdasarkan nama file; Activity/layout sementara masih diregistrasikan.
+- Database/API 214 assertions adalah bukti historis dari laporan/permintaan pengguna, bukan rerun pada perubahan ini.
+
+### Remediation yang diterapkan
+
+- Profile kini mengunduh avatar melalui `AuthUseCase.downloadAvatar()` terautentikasi. Request dibatalkan saat UID/path berubah atau Activity dihancurkan; hasil diperiksa ulang terhadap UID/path terbaru; placeholder dipakai pada path kosong/gagal; ketuk avatar memulai retry. Firebase tetap menggunakan Glide URL. Home juga mengosongkan avatar lama jika path menjadi null. Crop flow original tetap memanggil operasi avatar repository.
+- Detail memakai seluruh image metadata yang telah lolos filter `is_published` dari repository. Urutan `sort_order`, lalu ID, deterministik; primary menjadi gambar awal; ketuk hero berpindah ke gambar berikutnya; daftar kosong/satu gambar dan load error memakai placeholder. Layout MotionLayout/hero original dipertahankan. Ditambahkan test unit untuk ordering dan pemilihan primary/fallback.
+- Lokasi rental umum sekarang memakai `LocationCarActivity` dan `activity_location_car.xml`. Home → Profile → Lokasi Rental serta aksi peta di detail menyediakan entry point. Nama/alamat/kota/provinsi tetap ditampilkan tanpa peta; marker hanya memakai koordinat finite dalam rentang valid. Tidak ada hubungan kendaraan-unit atau klaim availability yang dibuat.
+- Data Pribadi di Profile membuka `DetailProfileActivity` dan edit screens original. Name, phone, email, birth place/date, occupation, address menggunakan operasi repository/Auth yang sudah ada. Supabase tidak memakai PIN lama untuk email; perubahan tetap lewat Auth secure-email-change callback. Ganti kata sandi dari Profile memulai recovery email dan tetap melewati recovery gate. Logout dan avatar edit original dipertahankan. `SupabaseAccountActivity` tetap tersedia untuk callback/recovery.
+- Search pagination error/loading memakai footer, menjaga RecyclerView dan posisi scroll; retry memakai offset yang gagal. PickCar memakai Snackbar retry agar daftar tidak tertutup. ViewModel mengekspos loading-more state terpisah dan tetap menahan concurrent calls, dedupe, generation guard, serta offset sampai sukses.
+- PickCar menyimpan key nullable secara eksplisit di Bundle. Saved `null` bermakna pilihan Semua dan tidak jatuh kembali ke filter Intent. Opsi vehicle type dinormalisasi/dideduplikasi sebelum Spinner diperbarui.
+- Manufacturer lookup sekarang membaca halaman terurut 200 row sampai habis dengan safety bound 5.000 dan gagal jelas saat bound tercapai; tidak lagi diam-diam memotong di 100. Error katalog memakai pesan domain tetap, bukan teks exception. Escape LIKE untuk `%`, `_`, dan backslash dipertahankan. Semantik SDK/PostgREST terhadap seluruh karakter khusus belum diuji terhadap server pada run ini.
+- Menghapus CatalogHomeActivity, CatalogLocationsActivity, CatalogCarAdapter, tiga layout sementara, dan registration manifest. Redirect legacy kini menuju Home original. Domain/repository/ViewModel katalog dipertahankan.
+- Bootstrap menggunakan SHA-256 isi file bersama vehicle ID/nama untuk UUID v5, sehingga perubahan isi bernama sama menghasilkan path baru. Upload identik dapat diulang; metadata milik fixture direkonsiliasi untuk sort order/primary; primary conflict ditolak sebelum write; object tak terkait tidak dibersihkan. Konfigurasi CI path filter memasukkan test baru dan `workflow_dispatch` ditambahkan.
+
+### Automated validation pada perubahan ini
+
+| Pemeriksaan | Hasil |
+|---|---|
+| Firebase legacy: assembleDebug/Release, app/core unit tests, app/core lintDebug | PASS |
+| Supabase mode: assembleDebug/Release, app/core unit tests, app/core lintDebug | PASS; URL/key build adalah fixture nonproduction lokal |
+| BuildConfig regression `true` dan `false` | PASS. Script diperbaiki agar salinan temporer melewati tracked file yang telah dihapus |
+| Bootstrap execution fixture tests | PASS, 12 cases: upload/path/metadata, identical rerun, content collision, metadata reconcile, primary uniqueness, signature/MIME/size, invalid/inactive car, endpoint/key rejection, metadata failure, preservation object |
+| Gallery domain tests | PASS, 2 tests untuk deterministic order, primary, dan fallback |
+| Android unit total dari XML hasil build | app 6/6; core 30/30; 0 failure/error. Test baru belum memenuhi repository/ViewModel/navigation matrix pada acceptance criteria |
+| Python syntax | PASS (`py_compile`) |
+| Database lint, pgTAP, Auth/Profile, Storage, Catalog API pada perubahan ini | NOT RUN; Docker daemon tidak tersedia. Bukti historis yang diberikan tetap pgTAP 84/84, Auth/Profile 55, Storage 18, Catalog 57 (214 total) |
+| GitHub Actions pada HEAD terbaru | NOT RUN; tidak ada push atau dispatch. CI sukses pada commit sebelumnya tidak membuktikan commit ini |
+| Emulator/device dan visual approval | NOT RUN; `adb devices` tidak menemukan perangkat. UAT ditunda sesuai arahan |
+
+### Supabase email-change configuration
+
+`supabase --version` menunjukkan CLI 3.6.0 dan `supabase/config.toml` tetap menyetel `secure_email_change = true`; tidak ada perubahan semantics. Laporan Phase 4.1 mencatat warning parser CLI untuk key ini dan bukti API lokal sebelumnya mencakup double confirmation. Docker tidak tersedia untuk menguji schema/runtime Auth pada perubahan ini, jadi konfigurasi key dan perilaku runtime belum diverifikasi ulang.
+
+### File berubah dan dihapus
+
+Berubah: `.github/workflows/supabase-ci.yml`; `SelatActivity.kt`; Profile/ProfileViewModel, DetailProfile/DetailProfileViewModel, EditProfile, SearchCar, PickCar, DetailCar, LocationCar, Home, dan CatalogHomeViewModel; `activity_location_car.xml`, `activity_search_car.xml`; `SupabaseCarCatalogRepository.kt`; `CarCatalog.kt`; test `CatalogGalleryTest.kt`; `LOCAL_CATALOG_SETUP.md`; `seed_catalog_images.py`; `test_seed_catalog_images.py`; `validate_android_build_config.sh`; serta laporan ini.
+
+Dihapus: `CatalogHomeActivity.kt`, `CatalogLocationsActivity.kt`, `CatalogCarAdapter.kt`, `activity_catalog_home.xml`, `activity_catalog_locations.xml`, dan `item_catalog_car.xml`.
+
+Breaking changes API/database: tidak ada. Migration, reset database, remote deployment, account/data deletion, commit, dan push: tidak dilakukan.
+
+### Acceptance evaluation dan remaining blockers
+
+- **Lulus pada source/build/automated fixture:** original Home/Search/Pick/Detail tetap dipakai; gallery primary/order; avatar private retrieval dan stale guard; edit fields melalui repository; lokasi umum dan koordinat aman; pagination display; nullable filter restoration; manufacturer page limit/error message; temporary cleanup; kedua backend build/test/lint; BuildConfig; bootstrap fixture tests.
+- **Belum memenuhi acceptance:** dedicated repository tests untuk SDK/query/RLS/error/cancellation/special-character behavior; dedicated ViewModel state/cancellation/stale/filter/pagination matrix; navigation/recovery/logout/auth-loss/account-switch coverage; avatar ownership/stale response test; bootstrap integration suite terhadap disposable Supabase (termasuk unauthorized upload dan public retrieval); rerun 214 database/API assertions; latest commit CI; runtime developer smoke test dan visual review.
+- Tidak ada known failed local automated suite setelah perbaikan. Namun item belum diuji di atas adalah implementation/verification blockers menurut acceptance Phase 5.1 dan tidak ditandai PASS.
+
+### UAT dan readiness
+
+Checklist siap pakai: `docs/modernization/PHASE_5_1_FINAL_UAT_CHECKLIST.md`. Status UAT: **PENDING USER VALIDATION**. Fase 6: **NOT READY FOR PHASE 6** sampai dedicated regression coverage, disposable database/API validation, CI HEAD terbaru, dan persetujuan visual/UAT selesai. Tidak ada pekerjaan Phase 6 yang dimulai.
