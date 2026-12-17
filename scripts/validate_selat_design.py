@@ -55,8 +55,10 @@ FILES = [
 ]
 
 
-def nodes(file):
-    root = ET.parse(file).getroot()
+def nodes(file, root=None):
+    # Reuse the parsed tree when checking parent/child object identity.
+    if root is None:
+        root = ET.parse(file).getroot()
     result = {}
     for node in root.iter():
         ident = node.get(ANDROID + "id", "")
@@ -183,10 +185,10 @@ home_layout = ET.parse(RES / "layout/activity_home.xml").getroot()
 pick_layout = ET.parse(RES / "layout/activity_pick_car.xml").getroot()
 for root in (home_layout, pick_layout):
     assert all("com.factor.bouncy" not in node.tag for node in root.iter())
-home_views = nodes(RES / "layout/activity_home.xml")
+home_views = nodes(RES / "layout/activity_home.xml", root=home_layout)
 for ident in ("rv_list_car_brands", "rv_list_sedan", "rv_list_suv"):
     assert home_views[ident].tag == "androidx.recyclerview.widget.RecyclerView"
-pick_views = nodes(RES / "layout/activity_pick_car.xml")
+pick_views = nodes(RES / "layout/activity_pick_car.xml", root=pick_layout)
 assert pick_views["rv_list_manufacturer_car_to_pick"].tag == "androidx.recyclerview.widget.RecyclerView"
 assert pick_views["rv_list_manufacturer_car_to_pick"].get(ANDROID + "nestedScrollingEnabled") == "false"
 result_host = pick_views["catalog_results"]
