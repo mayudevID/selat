@@ -118,8 +118,8 @@ class DetailCarActivity : SelatActivity() {
                     binding.yearProduction.visibility = if (car.productionYear == null) View.GONE else View.VISIBLE
                     binding.priceData.text = formatBookingMoney(car.dailyRate)
                     binding.desc1.text = "Kapasitas ${car.seatingCapacity} orang"
-                    binding.desc2.text = car.transmission.orEmpty()
-                    binding.desc3.text = car.fuelType.orEmpty()
+                    binding.desc2.text = VehicleSpecificationLabels.transmission(car.transmission)
+                    binding.desc3.text = VehicleSpecificationLabels.fuelType(car.fuelType)
                     binding.desc4.text = car.description.orEmpty()
                     binding.desc1.visibility = if (car.seatingCapacity > 0) View.VISIBLE else View.GONE
                     binding.desc2.visibility = if (car.transmission.isNullOrBlank()) View.GONE else View.VISIBLE
