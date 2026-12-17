@@ -1,6 +1,6 @@
 begin;
 
-select plan(39);
+select plan(42);
 
 select ok((select not active and schedule='* * * * *' and command='select public.payment_reconcile_dispatch();' from cron.job where jobname='selat-reconcile-payments'),'scheduler installed but inactive until operator configures it');
 
@@ -9,8 +9,20 @@ select ok(not has_function_privilege('authenticated','public.payment_reconcile_c
  and not has_function_privilege('service_role','public.payment_reconcile_dispatch()','execute'),
  'only trusted worker may claim or finish, dispatch admin only');
 
-select ok(not has_schema_privilege('anon','vault','usage') and not has_schema_privilege('authenticated','vault','usage')
- and not has_schema_privilege('service_role','vault','usage'),'API roles cannot access Vault schema');
+-- Supabase owns the Vault extension and grants service_role access at SQL
+-- level. It is a trusted server identity, not a customer. The Data API
+-- schema allowlist is tested against actual PostgREST in the contract suite.
+select ok(not has_schema_privilege('anon','vault','usage'),'anon cannot use Vault schema');
+select ok(not has_schema_privilege('authenticated','vault','usage'),'authenticated cannot use Vault schema');
+
+set local role anon;
+select throws_ok('select id from vault.decrypted_secrets limit 0','42501',null,
+ 'anon cannot query decrypted Vault view');
+reset role;
+set local role authenticated;
+select throws_ok('select id from vault.decrypted_secrets limit 0','42501',null,
+ 'authenticated cannot query decrypted Vault view');
+reset role;
 
 select ok(has_function_privilege('service_role','public.payment_reconcile_claim(uuid,integer)','execute')
  and has_function_privilege('service_role','public.payment_reconcile_finish(uuid,uuid,text)','execute'),

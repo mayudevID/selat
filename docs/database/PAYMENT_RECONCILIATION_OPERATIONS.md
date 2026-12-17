@@ -119,3 +119,9 @@ Use separate disposable test bookings in the active local development database, 
 Actual sandbox validation and real cron-to-Edge dispatch are not proven by the CI mocked-provider contract. Do not mark Phase 7C fully accepted until CI and the actual checks above are completed. Full device/UAT remains deferred.
 
 Official docs: https://supabase.com/docs/guides/functions/schedule-functions ; https://supabase.com/docs/guides/database/vault ; https://docs.midtrans.com/docs/https-notification-webhooks ; https://docs.midtrans.com/docs/testing-payment-on-sandbox ; https://docs.midtrans.com/reference/get-transaction-status ; https://docs.midtrans.com/reference/expire-a-snap-session.
+
+## Vault trust boundary (Phase 7C remediation)
+
+Supabase-managed Vault objects may retain SQL grants to service_role because postgres is not the grantor. Treat service_role as a trusted backend/admin identity, not a customer role. Keep its credentials server-only. Do not expose the vault schema through PostgREST, grant API identities to login roles, or expose a function returning decrypted secrets or accepting arbitrary SQL. The configured API schemas remain public and graphql_public only. The application-owned dispatcher is still postgres-only and returns only a request ID. The worker RPCs never return Vault credentials. SQL regression tests require anon/authenticated denial, and the actual PostgREST contract probes both Vault relations with anon, authenticated and service-role credentials; all six requests must be denied as unexposed schema. This does not claim that service_role is denied direct SQL access to Vault.
+
+Reference: https://supabase.com/kb/troubleshooting/revoking-privileges-on-storage-pg-cron-vault-and-extension-objects-has-no-effect-916576

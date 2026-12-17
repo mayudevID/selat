@@ -10,6 +10,22 @@ Deno.test({ name: "actual payment handlers with real Auth/PostgREST, mocked Midt
   assert(["localhost","127.0.0.1","[::1]"].includes(new URL(base).hostname),"local only");
   const anon = required("SUPABASE_ANON_KEY"), admin = required("SUPABASE_SERVICE_ROLE_KEY");
   const jwtA = required("SELAT_PAYMENT_TOKEN_A"), jwtB = required("SELAT_PAYMENT_TOKEN_B");
+  // Exercise the real API schema boundary, not an assumed extension ACL.
+  // Never select secret values or print response bodies. Vault is forbidden
+  // as an exposed schema even with the trusted service-role JWT.
+  for (const [role, apiKey, bearer] of [
+    ["anon", anon, anon], ["authenticated", anon, jwtA], ["service_role", admin, admin],
+  ]) {
+    for (const relation of ["secrets", "decrypted_secrets"]) {
+      const result = await fetch(base + "/rest/v1/" + relation + "?select=id&limit=0", {
+        headers: { apikey: apiKey, Authorization: "Bearer " + bearer, "Accept-Profile": "vault" },
+      });
+      assert(result.status === 406, role + " Vault schema request must be denied by PostgREST");
+      const error = await result.json();
+      assert(error.code === "PGRST106", role + " Vault schema must not be exposed");
+    }
+  }
+  console.log("PASS Vault Data API schema isolation (anon, authenticated, service_role; 6 probes)");
   const ids: string[] = JSON.parse(required("SELAT_PAYMENT_BOOKINGS"));
   const key = "SB-Mid-server-fixture-not-real", merchant = "TEST-MERCHANT";
   const cfg = { supabaseUrl: base, anonKey: anon, serviceKey: admin, serverKey: key, merchantId: merchant };
