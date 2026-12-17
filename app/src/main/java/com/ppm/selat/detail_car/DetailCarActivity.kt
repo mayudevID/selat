@@ -17,6 +17,7 @@ import com.bumptech.glide.load.engine.GlideException
 import com.bumptech.glide.request.RequestListener
 import com.bumptech.glide.request.target.Target
 import com.ppm.selat.R
+import com.ppm.selat.booking.formatBookingMoney
 import com.ppm.selat.core.domain.model.Car
 import com.ppm.selat.core.domain.result.Resource
 import com.ppm.selat.navigation.requireCarData
@@ -48,6 +49,7 @@ class DetailCarActivity : SelatActivity() {
             setUpSupabaseDetail()
             return
         }
+        binding.payButton.visibility = View.VISIBLE
         binding.payButton.isClickable = false
         binding.payButton.alpha = 0.5F
 
@@ -76,7 +78,7 @@ class DetailCarActivity : SelatActivity() {
         }
         binding.statusCar.visibility = View.GONE
         binding.payButton.visibility = View.GONE
-        binding.payButtonLabel.text = "Atur penyewaan"
+        binding.payButtonLabel.text = "Sewa mobil"
         binding.payButton.isClickable = false
         binding.location.text = "Deskripsi"
         findViewById<android.widget.ImageView>(R.id.icon_2).setImageResource(R.drawable.fa6_solid_gear)
@@ -91,10 +93,19 @@ class DetailCarActivity : SelatActivity() {
         }
         catalogViewModel.car(id).observe(this) { result ->
             when (result) {
-                is CatalogResource.Loading -> binding.loadBigImageCar.visibility = View.VISIBLE
+                is CatalogResource.Loading -> {
+                    binding.payButton.visibility = View.GONE
+                    binding.payButton.isClickable = false
+                    binding.loadBigImageCar.visibility = View.VISIBLE
+                }
                 is CatalogResource.Success -> {
                     binding.loadBigImageCar.visibility = View.GONE
-                    val car = result.data ?: return@observe
+                    val car = result.data
+                    if (car == null) {
+                        binding.payButton.visibility = View.GONE
+                        binding.payButton.isClickable = false
+                        return@observe
+                    }
                     binding.payButton.visibility = View.VISIBLE
                     binding.payButton.isClickable = true
                     binding.payButton.setOnClickListener {
@@ -105,14 +116,7 @@ class DetailCarActivity : SelatActivity() {
                     binding.typeBrand.text = "${car.manufacturer.name} ${car.name}"
                     binding.yearProduction.text = car.productionYear?.let { "Tahun $it" }.orEmpty()
                     binding.yearProduction.visibility = if (car.productionYear == null) View.GONE else View.VISIBLE
-                    val format = DecimalFormat.getCurrencyInstance() as DecimalFormat
-                    val symbols = DecimalFormatSymbols().apply {
-                        currencySymbol = "Rp"
-                        monetaryDecimalSeparator = ','
-                        groupingSeparator = '.'
-                    }
-                    format.decimalFormatSymbols = symbols
-                    binding.priceData.text = format.format(car.dailyRate)
+                    binding.priceData.text = formatBookingMoney(car.dailyRate)
                     binding.desc1.text = "Kapasitas ${car.seatingCapacity} orang"
                     binding.desc2.text = car.transmission.orEmpty()
                     binding.desc3.text = car.fuelType.orEmpty()

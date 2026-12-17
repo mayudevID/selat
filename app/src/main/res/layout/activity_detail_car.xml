@@ -22,8 +22,14 @@
         android:fillViewport="true"
         app:fling_animation_size=".7"
         app:overscroll_animation_size=".7"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent">
+        android:id="@+id/detail_scroll"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintBottom_toTopOf="@id/pay_button"
+        app:layout_goneMarginBottom="0dp">
 
         <androidx.constraintlayout.motion.widget.MotionLayout
             android:id="@+id/motion_top"
@@ -173,7 +179,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:fontFamily="@font/montserrat_bold"
-                                android:text="/Hari"
+                                android:text="/hari"
                                 android:textColor="@color/white"
                                 android:textSize="12sp" />
 
@@ -376,46 +382,49 @@
                     android:layout_height="wrap_content"/>
             </LinearLayout>
 
-            <androidx.cardview.widget.CardView
-                android:foreground="?android:attr/selectableItemBackground"
-                android:id="@+id/pay_button"
-                android:clickable="true"
-                app:cardElevation="0dp"
-                app:cardCornerRadius="12dp"
-                app:cardBackgroundColor="#FFFDC500"
-                android:layout_marginTop="24dp"
-                app:layout_constraintTop_toBottomOf="@+id/status_car"
-                android:layout_marginHorizontal="20dp"
-                android:layout_width="match_parent"
-                android:layout_height="53dp">
-
-                <TextView
-                    android:layout_gravity="center"
-                    android:gravity="center"
-                    android:textColor="@color/selat_ink"
-                    android:id="@+id/pay_button_label"
-                    android:text="Pembayaran"
-                    android:fontFamily="@font/montserrat_bold"
-                    android:textSize="16sp"
-                    app:layout_constraintTop_toBottomOf="@+id/status_car"
-                    android:layout_marginHorizontal="20dp"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    />
-
-            </androidx.cardview.widget.CardView>
-
-
-
             <View
                 android:id="@+id/base"
-                app:layout_constraintTop_toBottomOf="@id/pay_button"
+                app:layout_constraintTop_toBottomOf="@id/status_car"
                 android:layout_width="match_parent"
-                android:layout_height="23dp"/>
+                android:layout_height="16dp"/>
 
         </androidx.constraintlayout.motion.widget.MotionLayout>
 
     </com.factor.bouncy.BouncyNestedScrollView>
+
+    <!-- Primary action intentionally outside MotionLayout: its visibility is
+         controlled solely by the loaded vehicle/legacy availability state. -->
+    <androidx.cardview.widget.CardView
+        android:id="@+id/pay_button"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="20dp"
+        android:layout_marginTop="8dp"
+        android:layout_marginBottom="16dp"
+        android:clickable="false"
+        android:focusable="true"
+        android:foreground="?android:attr/selectableItemBackground"
+        android:visibility="gone"
+        app:cardBackgroundColor="@color/selat_brand"
+        app:cardCornerRadius="14dp"
+        app:cardElevation="0dp"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintBottom_toBottomOf="parent">
+
+        <TextView
+            android:id="@+id/pay_button_label"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="56dp"
+            android:paddingHorizontal="16dp"
+            android:paddingVertical="12dp"
+            android:gravity="center"
+            android:fontFamily="@font/montserrat_bold"
+            android:text="Pembayaran"
+            android:textColor="@color/selat_ink"
+            android:textSize="16sp" />
+    </androidx.cardview.widget.CardView>
 
 </androidx.constraintlayout.widget.ConstraintLayout>
 

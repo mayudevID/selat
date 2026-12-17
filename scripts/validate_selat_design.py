@@ -120,6 +120,25 @@ for layout, required in contracts.items():
             assert view.tag.rsplit(".", 1)[-1] == expected, f"Wrong view type: {ident}"
         count += 1
 
+# The rental CTA must not be affected by a MotionScene or scroll out of
+# view. Check the actual parent and constraints, not only its presence.
+APP = "{http://schemas.android.com/apk/res-auto}"
+detail = ET.parse(RES / "layout/activity_detail_car.xml").getroot()
+direct = {child.get(ANDROID + "id"): child for child in detail}
+cta = direct["@+id/pay_button"]
+scroll = direct["@+id/detail_scroll"]
+assert cta.tag.endswith("CardView")
+assert cta.get(ANDROID + "visibility") == "gone"
+assert cta.get(APP + "layout_constraintBottom_toBottomOf") == "parent"
+assert scroll.get(ANDROID + "layout_height") == "0dp"
+assert scroll.get(APP + "layout_constraintBottom_toTopOf") == "@id/pay_button"
+assert scroll.find(".//*[@"+ANDROID+"id='@+id/pay_button']") is None
+scene = ET.parse(RES / "xml/activity_detail_car_scene.xml").getroot()
+assert all(node.get(ANDROID + "id") not in ("@id/pay_button", "@+id/pay_button") for node in scene.iter())
+label = nodes(RES / "layout/activity_detail_car.xml")["pay_button_label"]
+assert label.get(ANDROID + "minHeight") == "56dp"
+print("PASS fixed rental CTA outside scroll and MotionScene")
+
 # WCAG contrast of the authored foreground/background design tokens.
 colors = {el.get("name"): el.text for el in ET.parse(RES / "values/selat_design.xml").getroot()
           if el.tag == "color"}
