@@ -40,3 +40,15 @@ port = 54324
 [storage]
 enabled = true
 file_size_limit = "5MiB"
+
+# Customer handlers validate the actual bearer against Auth /user before using
+# service-role RPCs; webhooks authenticate Midtrans signature + GET Status.
+# Disable the gateway's legacy JWT verifier, not application authorization.
+[functions.payment-create]
+verify_jwt = false
+
+[functions.payment-status]
+verify_jwt = false
+
+[functions.midtrans-webhook]
+verify_jwt = false

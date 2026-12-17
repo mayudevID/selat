@@ -15,6 +15,7 @@ on:
       - 'scripts/test_supabase_booking.py'
       - 'scripts/test_supabase_booking_concurrency.py'
       - 'scripts/test_supabase_booking_scheduler.py'
+      - 'scripts/run_payment_backend_contract.py'
       - 'scripts/booking_test_support.py'
       - 'scripts/validate_android_build_config.sh'
       - '.github/workflows/supabase-ci.yml'
@@ -31,6 +32,7 @@ on:
       - 'scripts/test_supabase_booking.py'
       - 'scripts/test_supabase_booking_concurrency.py'
       - 'scripts/test_supabase_booking_scheduler.py'
+      - 'scripts/run_payment_backend_contract.py'
       - 'scripts/booking_test_support.py'
       - 'scripts/validate_android_build_config.sh'
       - '.github/workflows/supabase-ci.yml'
@@ -51,6 +53,14 @@ jobs:
       - uses: supabase/setup-cli@v1
         with:
           version: 3.6.0
+      - name: Set up Deno for payment functions
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Check payment Edge Functions and run provider boundary tests
+        run: |
+          deno check supabase/functions/payment-create/index.ts supabase/functions/payment-status/index.ts supabase/functions/midtrans-webhook/index.ts
+          deno test supabase/functions/_shared/payment_test.ts
       - name: Start local Supabase
         run: |
           start_log="$(mktemp)"
@@ -154,6 +164,19 @@ jobs:
           export SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY"
           export SELAT_DISPOSABLE_SUPABASE=1
           python3 scripts/test_supabase_booking_scheduler.py
+      - name: Run payment handler integration with disposable Supabase
+        run: |
+          env_file="$(mktemp)"
+          trap 'rm -f "$env_file"' EXIT
+          supabase status -o env --override-name api.url=SUPABASE_URL > "$env_file"
+          set -a
+          . "$env_file"
+          set +a
+          export SUPABASE_URL
+          export SUPABASE_ANON_KEY="${ANON_KEY:-${PUBLISHABLE_KEY:-}}"
+          export SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY"
+          export SELAT_DISPOSABLE_SUPABASE=1
+          python3 scripts/run_payment_backend_contract.py
       - name: Stop local Supabase
         if: always()
         run: supabase stop --no-backup

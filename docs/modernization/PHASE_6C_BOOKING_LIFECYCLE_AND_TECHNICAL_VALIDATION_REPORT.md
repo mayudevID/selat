@@ -56,3 +56,7 @@ Observability: dari Studio SQL Editor dengan admin role, query cron.job dan cron
 - Extra CI startup dan test runtime meningkat untuk real HTTP contract dan proof actual scheduler. Device test/UAT belum menjadi blocker lint/unit CI, tetapi Phase 8 tetap harus menguji runtime.
 
 **Status: IMPLEMENTATION COMPLETE — PENDING CI VERIFICATION.** Phase 7 hanya setelah migration, scheduler proof, regression suites dan Android/HTTP CI lulus. UAT deferred.
+
+## Technical acceptance
+
+Commit 1241a04: [Database CI 49964648352](https://github.com/mayudevID/selat/actions/runs/49964648352) and [Android CI 49964648315](https://github.com/mayudevID/selat/actions/runs/49964648315) both passed. Actual logs: 174 pgTAP, 22 scheduled lifecycle assertions, 456 backend tests/assertions total; actual pg_cron run verified; 72 app and 60 core regular unit tests passed, plus 1 real Kotlin HTTP integration test. **TECHNICALLY ACCEPTED — READY FOR PHASE 7A.** Device/UAT still deferred.
