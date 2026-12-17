@@ -15,3 +15,17 @@ Scope: Sandbox only. Never enter real card/bank credentials or transfer actual m
 - [ ] Phase 7C actual Edge Runtime + Midtrans sandbox/webhook/public HTTPS and reconciliation validation; Phase 8 security/device regression; final UAT after all phases.
 
 Record device/build, scenario, expected/actual results and sanitized logs without credentials, checkout capability, user data or card information. Do not reset active development DB.
+
+## Phase 7C actual acceptance
+
+- [ ] Phase 7C Database CI and Android CI green; verify actual execution counts.
+- [ ] Local migration, Edge runtime and signed worker smoke pass; cron active only after explicit configuration.
+- [ ] Official Sandbox VA payment before hold expiry confirms booking, no real money.
+- [ ] Independent actual webhook proof with worker paused and app closed; diagnostic delivery evidence.
+- [ ] Independent actual Cron/pg_net-to-Edge proof with sandbox webhook temporarily disabled and app closed; restore webhook URL afterward.
+- [ ] Abandoned unselected Snap remains pending on 404, selected VA expiry reconciles through verified status.
+- [ ] Cancelled/expired booking late settlement handled safely if provider permits simulator payment; no resurrection.
+- [ ] Reversal/review, network retry, account isolation; no unsafe automatic replacement.
+- [ ] Stop test tunnel, restore notification configuration, pause job when local runtime stops. Record sanitized evidence.
+
+See docs/database/PAYMENT_RECONCILIATION_OPERATIONS.md for exact steps. This checklist is not a claim of completed live testing.

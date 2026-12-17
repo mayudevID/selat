@@ -32,3 +32,7 @@ Two explicit checkout actions (prepare and open) prevent navigation from stale o
 ## Targeted compilation remediation
 
 [Android CI 49978062348](https://github.com/mayudevID/selat/actions/runs/49978062348) failed on both backend modes in compileDebugKotlin and compileReleaseKotlin. The compiler rejected a cross-module smart cast of PreparedSandboxPayment.checkout in SandboxPaymentViewModel.kt:330. Capture the nullable core property once in a local immutable val and use the same checked value for UI messaging and checkout lease creation. No changes to payment contract, lease eligibility, lifecycle, or regression test inventory. Full build, lint, and unit test success remain pending new CI verification.
+
+## Technical acceptance — Phase 7C baseline
+
+Commit 3cd7b13: [Android CI 49983658848](https://github.com/mayudevID/selat/actions/runs/49983658848) passed both modes: 85 app + 73 core regular unit tests (26 payment tests executed), one real Kotlin booking HTTP integration, build debug/release, lint and BuildConfig. **TECHNICALLY ACCEPTED — READY FOR PHASE 7C.** Actual Midtrans, browser and device validation remain pending.

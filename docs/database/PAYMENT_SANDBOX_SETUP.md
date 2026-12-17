@@ -48,3 +48,7 @@ Do not delete attempts or force a status to succeeded. GET Status 404 can be nor
 ## 4. CI isolation
 
 Database CI runs Deno check, pure provider boundary tests without network permissions, pgTAP, existing regression suites and a local handler integration test with actual Auth JWTs and PostgREST. Midtrans calls are mocked by injected test fetch only. The test network is restricted to disposable localhost; no merchant credentials needed. No provider mock mode is configurable in production handlers. Actual deployed Edge Runtime / sandbox network acceptance is not inferred from these tests.
+
+## Phase 7C update
+
+Use [Payment Reconciliation Operations](PAYMENT_RECONCILIATION_OPERATIONS.md) for the current local setup, named Cron activation with Vault/HMAC, path-restricted webhook, VA sandbox checkout, and independent webhook/scheduler acceptance. The scheduler is installed paused; no live provider or tunnel is configured automatically.

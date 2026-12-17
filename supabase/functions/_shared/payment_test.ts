@@ -1,4 +1,5 @@
 import { handler, snapRequest, verifySignature } from "./payment.ts";
+import { reconcileFixtureSecret, reconcileRequest } from "./reconcile_test_support.ts";
 
 function assert(value: unknown, label = "assertion failed"): asserts value {
   if (!value) throw new Error(label);
@@ -49,6 +50,7 @@ Deno.test("Snap payload uses immutable integer amount and explicit WIB expiry", 
   const body = snapRequest({ payment: record({ expires_at: "2027-01-01T00:10:00Z" }),
     expiry_start: "2027-01-01T00:00:00Z", expiry_minutes: 10 });
   eq(body, { transaction_details: { order_id: orderId, gross_amount: 450000 },
+    enabled_payments: ["bca_va", "bni_va", "bri_va", "permata_va"],
     expiry: { start_time: "2027-01-01 07:00:00 +0700", duration: 10, unit: "minutes" } });
   let rejected = false;
   try { snapRequest({ payment: record(), expiry_start: start.toISOString(), expiry_minutes: 4 }); } catch { rejected = true; }
@@ -134,13 +136,17 @@ Deno.test("webhook rejects invalid signature and independently verifies status b
       eq(args.p_amount,"450000");
       return json({ ok: true, payment: record() });
     }
+    if (endpoint.endsWith("/rpc/payment_note_webhook")) {
+      eq(JSON.parse(String(init?.body)), { p_payment_id: paymentId });
+      return json({ ok: true });
+    }
     throw Error("unexpected network route");
   };
   const run = handler("midtrans-webhook", () => cfg, f);
   eq((await run(request({ ...(await signed()), signature_key: "0".repeat(128) },null))).status,401);
   eq(calls,0);
   eq((await run(request(await signed(),null))).status,200);
-  eq(calls,2);
+  eq(calls,3);
 });
 Deno.test("unselected Snap 404 is not a failed or expired payment", async () => {
   let mutation = 0;
@@ -177,4 +183,66 @@ Deno.test("invalid or expired redirect is not returned to customer", async () =>
     const r = await handler("payment-create", () => cfg, f)(request({ booking_id: booking }));
     eq(r.status,200); assert(!("checkout_url" in (await r.json()).payment));
   }
+});
+
+Deno.test("scheduler rejects missing, wrong, stale and future HMAC before any privileged call", async () => {
+  let calls=0;
+  const f: typeof fetch=async()=>{calls++; return json({});};
+  const run=handler("payment-reconcile",()=>cfg,f,()=>reconcileFixtureSecret);
+  eq((await run(request({},null))).status,401);
+  eq((await run(await reconcileRequest(crypto.randomUUID(),0,{},"b".repeat(64)))).status,401);
+  eq((await run(await reconcileRequest(crypto.randomUUID(),-120))).status,401);
+  eq((await run(await reconcileRequest(crypto.randomUUID(),120))).status,401);
+  eq((await run(await reconcileRequest(crypto.randomUUID(),0,{booking_id:booking}))).status,400);
+  eq((await handler("payment-reconcile",()=>cfg,f,()=> "")(await reconcileRequest())).status,503);
+  eq(calls,0);
+});
+Deno.test("scheduler checks only leased orders and isolates 404, upstream error and verification", async () => {
+  const ids = [paymentId,"57000000-0000-4000-8000-000000000002","57000000-0000-4000-8000-000000000003"];
+  const orders = ids.map(id=>"SLT-SB-"+id.replaceAll("-",""));
+  const leases = ids.map(()=>crypto.randomUUID());
+  const nonce=crypto.randomUUID();
+  const results = new Map<string,string>();
+  const f: typeof fetch=async(input,init)=>{
+    const endpoint=String(input);
+    if(endpoint.endsWith("/rpc/payment_reconcile_claim")){
+      eq(JSON.parse(String(init?.body)),{p_nonce:nonce,p_limit:6});
+      return json({ok:true,claims:ids.map((id,i)=>({payment_id:id,order_id:orders[i],lease:leases[i]}))});
+    }
+    if(endpoint.endsWith("/"+orders[0]+"/status")) return json({status_code:"404"});
+    if(endpoint.endsWith("/"+orders[1]+"/status")) return json({},503);
+    if(endpoint.endsWith("/"+orders[2]+"/status")) return json({order_id:orders[2],merchant_id:merchant,
+      currency:"IDR",status_code:"200",transaction_status:"settlement",gross_amount:"450000.00",transaction_id:"reconcile-txn"});
+    if(endpoint.endsWith("/rpc/payment_apply_verified")){
+      eq(JSON.parse(String(init?.body)).p_order_id,orders[2]);
+      return json({ok:true,payment:record()});
+    }
+    if(endpoint.endsWith("/rpc/payment_reconcile_finish")){
+      const args=JSON.parse(String(init?.body)); const i=ids.indexOf(args.p_payment_id);
+      assert(i>=0); eq(args.p_lease,leases[i]); results.set(args.p_payment_id,args.p_outcome);
+      return json({ok:true});
+    }
+    throw Error("unexpected create or privileged call");
+  };
+  const r=await handler("payment-reconcile",()=>cfg,f,()=>reconcileFixtureSecret)(await reconcileRequest(nonce));
+  eq(r.status,200); eq(await r.json(),{ok:true,claimed:3,verified:1,not_found:1,unavailable:1,mismatch:0,unfinished:0});
+  eq(ids.map(id=>results.get(id)),["not_found","unavailable","verified"]);
+});
+Deno.test("scheduler rejects replay and counts failed lease completion without retrying provider creation", async () => {
+  const nonce=crypto.randomUUID(); let claimed=0, finish=0;
+  const f: typeof fetch=async(input)=>{
+    const endpoint=String(input);
+    if(endpoint.endsWith("/rpc/payment_reconcile_claim")){
+      if(claimed++) return json({ok:false,code:"RECONCILE_REPLAY"});
+      return json({ok:true,claims:[{payment_id:paymentId,order_id:orderId,lease:crypto.randomUUID()}]});
+    }
+    if(endpoint.endsWith("/status"))return json({status_code:"404"});
+    if(endpoint.endsWith("/rpc/payment_reconcile_finish")){finish++;return json({ok:false,code:"RECONCILE_LEASE_LOST"});}
+    throw Error("unexpected network route");
+  };
+  const run=handler("payment-reconcile",()=>cfg,f,()=>reconcileFixtureSecret);
+  const first=await run(await reconcileRequest(nonce));
+  eq(first.status,200);eq((await first.json()).unfinished,1);
+  const replay=await run(await reconcileRequest(nonce));eq(replay.status,409);eq((await replay.json()).code,"RECONCILE_REPLAY");
+  eq(finish,1);
 });

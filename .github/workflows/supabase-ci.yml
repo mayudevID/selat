@@ -16,6 +16,8 @@ on:
       - 'scripts/test_supabase_booking_concurrency.py'
       - 'scripts/test_supabase_booking_scheduler.py'
       - 'scripts/run_payment_backend_contract.py'
+      - 'scripts/configure_local_payment_reconciliation.py'
+      - 'scripts/test_configure_local_payment_reconciliation.py'
       - 'scripts/booking_test_support.py'
       - 'scripts/validate_android_build_config.sh'
       - '.github/workflows/supabase-ci.yml'
@@ -33,6 +35,8 @@ on:
       - 'scripts/test_supabase_booking_concurrency.py'
       - 'scripts/test_supabase_booking_scheduler.py'
       - 'scripts/run_payment_backend_contract.py'
+      - 'scripts/configure_local_payment_reconciliation.py'
+      - 'scripts/test_configure_local_payment_reconciliation.py'
       - 'scripts/booking_test_support.py'
       - 'scripts/validate_android_build_config.sh'
       - '.github/workflows/supabase-ci.yml'
@@ -59,8 +63,9 @@ jobs:
           deno-version: v2.x
       - name: Check payment Edge Functions and run provider boundary tests
         run: |
-          deno check supabase/functions/payment-create/index.ts supabase/functions/payment-status/index.ts supabase/functions/midtrans-webhook/index.ts
+          deno check supabase/functions/payment-create/index.ts supabase/functions/payment-status/index.ts supabase/functions/midtrans-webhook/index.ts supabase/functions/payment-reconcile/index.ts
           deno test supabase/functions/_shared/payment_test.ts
+          python3 scripts/test_configure_local_payment_reconciliation.py
       - name: Start local Supabase
         run: |
           start_log="$(mktemp)"

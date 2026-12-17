@@ -121,6 +121,7 @@ export function snapRequest(prepared: Json): Json {
   if (start.getTime() + Number(minutes) * 60000 !== deadline) throw new PaymentError("INVALID_EXPIRY", 502);
   return {
     transaction_details: { order_id: order(payment.order_id), gross_amount: Number(amount(payment.amount)) },
+    enabled_payments: ["bca_va", "bni_va", "bri_va", "permata_va"],
     expiry: { start_time: wib, duration: minutes, unit: "minutes" },
   };
 }
@@ -191,7 +192,8 @@ export class PaymentBackend {
     if (data.ok !== true) {
       const code = typeof data.code === "string" ? data.code : "PAYMENT_INTERNAL_ERROR";
       const known = ["BOOKING_NOT_FOUND","BOOKING_EXPIRED","INVALID_BOOKING_STATUS","PAYMENT_REVIEW_REQUIRED",
-        "INVALID_PAYMENT_AMOUNT","INSUFFICIENT_HOLD_TIME","PAYMENT_NOT_FOUND","PROVIDER_MISMATCH","INVALID_CHECKOUT","CHECKOUT_CONFLICT"];
+        "INVALID_PAYMENT_AMOUNT","INSUFFICIENT_HOLD_TIME","PAYMENT_NOT_FOUND","PROVIDER_MISMATCH","INVALID_CHECKOUT","CHECKOUT_CONFLICT",
+        "INVALID_RECONCILE_BATCH","INVALID_RECONCILE_OUTCOME","RECONCILE_LEASE_LOST","RECONCILE_REPLAY"];
       throw new PaymentError(known.includes(code) ? code : "PAYMENT_INTERNAL_ERROR",
         code.endsWith("NOT_FOUND") ? 404 : 409);
     }
@@ -248,6 +250,32 @@ export class PaymentBackend {
       p_provider_status: status, p_fraud_status: nullable(data.fraud_status), p_method: nullable(data.payment_type),
     })).payment);
   }
+  /** Scheduler uses only persisted order IDs, and the same verified status path
+   * as customer refresh/webhook. It has no provider create or refund path. */
+  async reconcile(nonce: string): Promise<Json> {
+    const data = await this.rpc("payment_reconcile_claim", { p_nonce: uuid(nonce), p_limit: 6 });
+    if (!Array.isArray(data.claims) || data.claims.length > 6) throw new PaymentError("INVALID_RESPONSE", 502);
+    const claims = data.claims.map(value => {
+      const row = object(value);
+      return { id: uuid(row.payment_id), orderId: order(row.order_id), lease: uuid(row.lease) };
+    });
+    const outcomes = await Promise.all(claims.map(async claim => {
+      let outcome = "unavailable";
+      try {
+        outcome = await this.verifyOrder(claim.orderId) ? "verified" : "not_found";
+      } catch (error) {
+        if (error instanceof PaymentError && ["PROVIDER_MISMATCH","PROVIDER_RESPONSE_MISMATCH",
+            "INVALID_PROVIDER_AMOUNT"].includes(error.code)) outcome = "mismatch";
+      }
+      try {
+        await this.rpc("payment_reconcile_finish", { p_payment_id: claim.id, p_lease: claim.lease, p_outcome: outcome });
+        return outcome;
+      } catch { return "unfinished"; } // lease is recoverable after timeout
+    }));
+    const counts: Record<string, number> = { verified: 0, not_found: 0, unavailable: 0, mismatch: 0, unfinished: 0 };
+    for (const outcome of outcomes) counts[outcome]++;
+    return { claimed: claims.length, ...counts };
+  }
   async status(owner: string, bookingId: string, paymentId?: string): Promise<Json> {
     const rows = await this.list(owner, bookingId);
     if (!paymentId) return { payments: rows.map(p => publicPayment(p)) };
@@ -262,16 +290,44 @@ export class PaymentBackend {
     // as authority: retrieve independently authenticated GET Status.
     const verified = await this.verifyOrder(order(data.order_id));
     if (!verified) throw new PaymentError("PROVIDER_STATUS_NOT_FOUND", 503);
+    await this.rpc("payment_note_webhook", { p_payment_id: uuid(verified.payment_id) });
     return { received: true };
   }
 }
-export type Route = "payment-create" | "payment-status" | "midtrans-webhook";
-export function handler(route: Route, config: () => Config = configFromEnv, fetcher: Fetcher = fetch) {
+export type Route = "payment-create" | "payment-status" | "midtrans-webhook" | "payment-reconcile";
+
+/** The scheduler secret is independent of both the Midtrans and Supabase
+ * service keys. A signed request is useful for at most 90 seconds. Claims
+ * serialize repeated requests, so replay never creates an external order. */
+export async function verifyReconcileRequest(req: Request, secret: string, now = Date.now()): Promise<boolean> {
+  if (!/^[0-9a-f]{64}$/.test(secret)) return false;
+  const time = req.headers.get("X-Selat-Time") ?? "";
+  const nonce = req.headers.get("X-Selat-Nonce") ?? "";
+  const signature = req.headers.get("X-Selat-Signature") ?? "";
+  if (!/^\d{10}$/.test(time) || !UUID.test(nonce) || !/^[0-9a-f]{64}$/.test(signature) ||
+      Math.abs(Math.floor(now / 1000) - Number(time)) > 90) return false;
+  const decode = (hex: string) => Uint8Array.from(hex.match(/../g)!, v => parseInt(v, 16));
+  const key = await crypto.subtle.importKey("raw", decode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["verify"]);
+  return await crypto.subtle.verify("HMAC", key, decode(signature),
+    new TextEncoder().encode("selat-reconcile-v1:" + time + ":" + nonce));
+}
+
+export function handler(route: Route, config: () => Config = configFromEnv, fetcher: Fetcher = fetch,
+  reconcileSecret: () => string = () => Deno.env.get("PAYMENT_RECONCILE_SECRET") ?? "") {
   return async (req: Request): Promise<Response> => {
     try {
       if (req.method !== "POST") return response({ ok: false, code: "METHOD_NOT_ALLOWED" }, 405);
       if (!(req.headers.get("content-type") ?? "").toLowerCase().startsWith("application/json")) {
         return response({ ok: false, code: "INVALID_CONTENT_TYPE" }, 415);
+      }
+      if (route === "payment-reconcile") {
+        const secret = reconcileSecret();
+        if (!/^[0-9a-f]{64}$/.test(secret)) throw new PaymentError("RECONCILE_NOT_CONFIGURED", 503);
+        if (!(await verifyReconcileRequest(req, secret))) throw new PaymentError("INVALID_RECONCILE_SIGNATURE", 401);
+        const body = await boundedJson(req, 400);
+        if (Object.keys(body).length !== 0) throw new PaymentError("INVALID_REQUEST");
+        const result = await new PaymentBackend(config(), fetcher).reconcile(req.headers.get("X-Selat-Nonce")!);
+        return response({ ok: true, ...result });
       }
       const backend = new PaymentBackend(config(), fetcher);
       if (route === "midtrans-webhook") return response({ ok: true, ...await backend.webhook(await boundedJson(req, 400)) });

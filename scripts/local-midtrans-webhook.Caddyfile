@@ -1,0 +1,16 @@
+# Optional local sandbox-only reverse proxy. Tunnel ONLY port 8787.
+# No Studio, Auth, database, reconcile worker, or other API routes exposed.
+http://127.0.0.1:8787 {
+    bind 127.0.0.1
+    @midtrans {
+        method POST
+        path /midtrans-webhook
+    }
+    handle @midtrans {
+        rewrite * /functions/v1/midtrans-webhook
+        reverse_proxy 127.0.0.1:54321
+    }
+    handle {
+        respond 404
+    }
+}

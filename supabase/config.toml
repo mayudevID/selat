@@ -52,3 +52,7 @@ verify_jwt = false
 
 [functions.midtrans-webhook]
 verify_jwt = false
+
+# Internal cron endpoint authenticates a short-lived HMAC, not a customer JWT.
+[functions.payment-reconcile]
+verify_jwt = false

@@ -1,6 +1,7 @@
 // Actual local Auth + PostgREST + SQL, with ONLY the Midtrans boundary mocked.
 // No sandbox credentials or real provider network access are used in CI.
 import { handler } from "./payment.ts";
+import { reconcileFixtureSecret, reconcileRequest } from "./reconcile_test_support.ts";
 const required = (name: string) => { const value = Deno.env.get(name); if (!value) throw Error("Missing fixture " + name); return value; };
 function assert(value: unknown, label: string): asserts value { if (!value) throw Error(label); }
 const optIn = Deno.env.get("SELAT_PAYMENT_CONTRACT_TEST") === "1";
@@ -134,5 +135,33 @@ Deno.test({ name: "actual payment handlers with real Auth/PostgREST, mocked Midt
     cancelled.code === "BOOKING_CONTENTION", "cancel race returns expected typed outcome");
   const final=await confirmStatus(ids[4],raced.payment_id);
   assert(final.status==="succeeded" && (final.booking_status==="confirmed" || (final.booking_status==="cancelled" && final.review_required)),"cancel vs payment leaves consistent terminal decision");
-  console.log("PASS actual local Auth/PostgREST payment handler integration with mocked Midtrans");
+
+  const scheduler=handler("payment-reconcile",()=>cfg,gateway,()=>reconcileFixtureSecret);
+  // Only the durable unknown attempt is due; isolate from other fixtures.
+  await adminRequest("/rest/v1/payments?booking_id=in.("+ids.join(",")+")","PATCH",
+    {reconcile_after:new Date(Date.now()+3600000).toISOString()});
+  await adminRequest("/rest/v1/payments?id=eq."+uncertain.payment_id,"PATCH",
+    {reconcile_after:new Date(Date.now()-1000).toISOString()});
+  const uncertainDb=(await adminRequest("/rest/v1/payments?id=eq."+uncertain.payment_id+"&select=provider_order_id"))[0];
+  assert(orders.has(uncertainDb.provider_order_id),"unknown attempt retains provider order");
+  const beforeRecovery=creates;
+  const nonce=crypto.randomUUID();
+  const firstRun=await scheduler(await reconcileRequest(nonce));
+  assert(firstRun.ok,"signed reconciliation request");
+  const firstCounts=await firstRun.json();
+  assert(firstCounts.claimed===1&&firstCounts.not_found===1,"404 reconciliation remains uncertain");
+  const replay=await scheduler(await reconcileRequest(nonce));
+  assert(replay.status===409,"nonce cannot be replayed");
+  const after404=(await run(status,{booking_id:ids[3]})).payments[0];
+  assert(after404.status==="pending"&&after404.checkout_state==="unknown","404 keeps persisted pending attempt");
+  orders.get(uncertainDb.provider_order_id)!.status="settlement";
+  await adminRequest("/rest/v1/payments?id=eq."+uncertain.payment_id,"PATCH",
+    {reconcile_after:new Date(Date.now()-1000).toISOString()});
+  const recovered=await scheduler(await reconcileRequest());
+  assert(recovered.ok&&(await recovered.json()).verified===1,"worker recovers actual durable payment through GET");
+  assert((await readBooking(ids[3])).status==="confirmed","scheduler alone confirms eligible booking");
+  assert(creates===beforeRecovery,"scheduler never creates an order");
+  const evidence=(await adminRequest("/rest/v1/payments?id=eq."+first.payment_id+"&select=webhook_verified_at,webhook_verified_count"))[0];
+  assert(evidence.webhook_verified_at&&evidence.webhook_verified_count>=2,"verified webhook delivery observable");
+  console.log("PASS actual local Auth/PostgREST payment handler integration with mocked Midtrans and leased reconciliation");
 }});

@@ -1,0 +1,27 @@
+# Phase 7C — Payment Lifecycle & Technical Validation
+
+## Baseline
+
+Commit 3cd7b138132bb37fd31ace5e9265ee7b683757c7. Android CI 49983658848 verified: both modes build/test/lint, 85 app + 73 core regular unit tests, one real booking HTTP contract. Database CI 49971585341 previously verified 518 backend tests/assertions (225 pgTAP, 10 Deno, actual Auth/PostgREST payment contract with mocked Midtrans). Phase 7B technically accepted. Actual provider and device verification still pending.
+
+## Implementation
+
+- Forward migration 20261217000400_reconcile_sandbox_payments.sql introduces bounded reconciliation claims (six), two-minute leases, retry scheduling and observable outcomes; nonce ledger rejects replay. Service-role-only RPCs claim/finish/note verified webhook. Dispatch is admin-only. New RLS-enabled private ledgers have no customer grants. No historical migration edit.
+- pg_cron + pg_net + Vault + HMAC SHA-256. Named job every minute, inactive until the operator explicitly configures local secrets/runtime. The dispatcher queues a short-lived signed timestamp and one-use UUID nonce; never sends persistent credential, service-role key or merchant key. Replay protection is durable in SQL. Dispatch request IDs allow correlation with pg_net HTTP results; 14-day scoped log retention.
+- New payment-reconcile Edge Function checks HMAC, freshness, nonce, empty request, then claims up to six persisted orders. Concurrent GET Status calls use the same validated provider path as customer status/webhook. Per-item failures isolated; expired leases recover after two minutes. No external order creation, provider cancellation/refund or blind status inference. Finishing a stale lease is refused.
+- 404/pending/uncertain response remains pending. Retry interval is bounded; unresolved 24 hours past deadline flagged for review, checked daily. Negative terminal/successful attempts rechecked daily for seven days after creation or recorded payment success, then webhook/manual verification still available. Sticky review on mismatch or late payment. Existing booking lock/guard/exclusion constraint and atomic confirmation preserved.
+- Verified provider reversal (deny/cancel after success or refund/chargeback) records review, retains historical payment success and never auto-releases confirmed booking. Verified webhook delivery evidence (timestamp/counter) recorded after application of independent GET Status; duplicate delivery counter is diagnostic, not a payment count.
+- New Snap checkout methods limited to BCA, BNI, BRI, Permata VA; order-ID-based status support and method-specific expiry must be verified with actual merchant sandbox. Existing tokens unchanged. No Android contract change or new Android dependency; Phase 7B screen continues using existing owner endpoints.
+- Local setup helper prepares matching Vault/Edge secret without printing it, keeps cron paused until signed smoke request succeeds. Optional path-restricted Caddy proxy exposes only webhook via a separately configured HTTPS tunnel. No remote endpoint/tunnel created by implementation.
+
+## Automated validation
+
+39 additional pgTAP assertions (target 264 total); 3 additional Deno tests (target 13), existing actual local Auth/PostgREST contract expanded with durable unknown recovery, nonce replay, scheduler-only confirmation, and verified webhook evidence; 5 Python helper tests. CI type checks all four Edge handlers, runs provider boundary tests and helper tests, migrations/lint/pgTAP, existing suites, and local payment handler contract. SQL tests assert signed pg_net queue contents in a rolled-back transaction, not actual HTTP delivery. New tests use a fake secret and mocked Midtrans only. Android CI is unchanged, with baseline actual booking HTTP contract. Target counts are inventory, not executed results.
+
+## Acceptance boundaries
+
+Implementation source and static checks are complete; Deno, Docker, PostgreSQL, Supabase CLI and Android build toolchain are unavailable in the authoring environment. CI must verify extension availability/grants, SQL, TypeScript, Python and integration regressions. Actual Edge Runtime and Midtrans Sandbox transaction, actual public webhook receipt and live cron-to-Edge delivery require the user's local configuration and testing. No credentials provided or stored in Git. No real money, database reset, deployment, or changes to the user's local stack. No automatic refund, indefinite provider-wide transaction reconciliation, or manual operator adjudication UI.
+
+Engineering decisions: VA-only initial checkout scope; inactive scheduler by default; max six / one-minute tick / two-minute lease / 90s signature / daily review after 24h / seven-day terminal rechecks. A very late success after terminal follow-up horizon still relies on webhook/manual verification; pending unknown attempts remain eligible for slower polling indefinitely. Actual provider behavior may require adjustment. Review flags intentionally fail closed even if a later observation is successful. Provider/cron delays may cause a live provider payment to be observed after booking expiry; no resurrection is allowed.
+
+**Status: IMPLEMENTATION COMPLETE — PENDING CI AND ACTUAL SANDBOX ACCEPTANCE.** See docs/database/PAYMENT_RECONCILIATION_OPERATIONS.md for setup, actual webhook and scheduler verification, and acceptance checklist. Do not declare Phase 7 fully accepted solely from green mocked-provider CI.
