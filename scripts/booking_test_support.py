@@ -11,6 +11,7 @@ import urllib.parse
 import urllib.request
 import uuid
 from dataclasses import dataclass
+from datetime import datetime, timedelta
 from urllib.parse import urlsplit
 
 
@@ -184,6 +185,27 @@ class Harness:
         if not isinstance(value, list) or len(value) != 1:
             raise AssertionError(f"{label} expected one row, got {value!r}")
         return value[0]
+
+    def expire_fixture(self, booking: dict, owner_id: str) -> None:
+        """Shorten only a test-owned pending hold, preserving its immutable creation time."""
+        if owner_id not in {user_id for user_id, _ in self.users}:
+            raise AssertionError("Expiration fixture owner was not created by this harness")
+        created_at = datetime.fromisoformat(booking["created_at"].replace("Z", "+00:00"))
+        expires_at = created_at + timedelta(microseconds=1)
+        result = self.admin.rest("PATCH", "bookings", {
+            "id": f"eq.{booking['booking_id']}",
+            "user_id": f"eq.{owner_id}",
+            "status": "eq.pending_payment",
+            "select": "id,created_at,expires_at,status",
+        }, {"expires_at": expires_at.isoformat(timespec="microseconds")})
+        self.require_http(result, "shorten only the isolated pending expiration fixture")
+        row = self.one_row(result.json(), "expiration fixture update")
+        stored_creation = datetime.fromisoformat(row["created_at"].replace("Z", "+00:00"))
+        stored_expiry = datetime.fromisoformat(row["expires_at"].replace("Z", "+00:00"))
+        self.check(row["id"] == booking["booking_id"] and row["status"] == "pending_payment"
+                   and stored_creation == created_at and stored_expiry == expires_at
+                   and stored_expiry > stored_creation,
+                   "expiration fixture preserves creation time and a valid positive hold")
 
     def cleanup(self):
         # Every filter is scoped to identifiers created by this test run.

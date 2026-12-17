@@ -1,5 +1,5 @@
 begin;
-select plan(18);
+select plan(19);
 
 insert into auth.users (id,aud,role,email,encrypted_password,email_confirmed_at,created_at,updated_at) values
  ('53000000-0000-4000-8000-000000000001','authenticated','authenticated','booking-engine-a@selat.invalid','',now(),now(),now()),
@@ -97,6 +97,8 @@ select ok((select is_available from public.check_vehicle_availability(
 
 select set_config('request.jwt.claim.sub','53000000-0000-4000-8000-000000000001',true);
 select is((select count(*)::integer from public.get_my_bookings()), 1, 'history returns only the owner booking');
+select throws_ok($select * from public.get_booking_details(null::uuid)$,
+  'P6A14', 'BOOKING_NOT_FOUND', 'null booking identifier cannot fall back to the latest owned booking');
 select is((public.cancel_booking((select booking_id from public.get_my_bookings() limit 1))->>'ok'),
   'true', 'owner can cancel a valid pending reservation');
 select is((public.cancel_booking((select booking_id from public.get_my_bookings() limit 1))->>'replayed'),

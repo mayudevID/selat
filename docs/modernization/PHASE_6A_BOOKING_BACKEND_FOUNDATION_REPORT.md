@@ -255,3 +255,10 @@ Hanya target disposable Supabase dengan project_id unik. Periksa migration list,
 
 Lanjutkan setelah disposable stack validation, perbaiki semua failure, lalu evaluasi ulang Technical Acceptance Gate. Phase 6B tidak dimulai otomatis.
 
+## Phase 6A — Targeted Test Fixture Remediation
+
+- Baseline: `f1fadb821cb73c05651861a3d2249ce17344afa8`. Android CI [49808928965](https://github.com/mayudevID/selat/actions/runs/49808928965) sukses. Database CI [49808928888](https://github.com/mayudevID/selat/actions/runs/49808928888) berhasil menerapkan migration dan lint, tetapi pgTAP berhenti pada `booking_lifecycle_test.sql:22` karena fixture melanggar `bookings_expiry_after_creation` (144 assertions dijalankan; 12 direncanakan pada suite lifecycle, hanya 2 dijalankan). API/concurrency steps belum berjalan.
+- Fixture lifecycle menggunakan expiry setelah immutable created_at, memverifikasi bahwa hold valid dan telah jatuh tempo, serta memakai booking pending terpisah untuk pengujian confirmed. Ditambahkan assertion bahwa cancelled booking tidak dapat dihidupkan kembali. Constraint dan transition guard tetap dipertahankan.
+- API dan concurrency menggunakan helper expiry yang dibatasi pada booking pending milik identitas fixture, memverifikasi satu row dan timestamp tersimpan. Skenario inline expiry saat business failure sekarang memakai satu unit dengan dua periode bersebelahan, sehingga confirmed booking tetap menghalangi request yang mencakup kedua periode walaupun pending lama sudah expired.
+- Forward migration `20261217000100_reject_null_booking_detail_id.sql` menolak null ID melalui `BOOKING_NOT_FOUND`, mempertahankan signature, owner, search_path dan grants. Ditambah pgTAP/API regression. Historical migrations tidak diubah.
+- Target pgTAP setelah remediation: 158 assertions (154 + 4). Local PostgreSQL/Docker/Supabase runtime tidak tersedia pada environment ChatGPT; hasil migration, pgTAP, API dan concurrency belum diverifikasi pada perubahan ini. CI adalah technical acceptance gate; UAT tetap ditunda.

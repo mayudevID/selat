@@ -190,7 +190,7 @@ PRICE_CHANGED envelope:
 
 **Success:** array satu row dengan shape get_my_bookings.
 
-**Error:** AUTHENTICATION_REQUIRED, PROFILE_REQUIRED, BOOKING_NOT_FOUND. Cross-user ID juga BOOKING_NOT_FOUND. Read-only, ownership eksplisit.
+**Error:** AUTHENTICATION_REQUIRED, PROFILE_REQUIRED, BOOKING_NOT_FOUND. ID null, tidak ditemukan, atau milik pengguna lain sama-sama menghasilkan BOOKING_NOT_FOUND (`P6A14`). Read-only, ownership eksplisit.
 
 ~~~json
 {"p_booking_id":"f3b61c86-248c-4c9c-9edc-fad48a31c8d8"}

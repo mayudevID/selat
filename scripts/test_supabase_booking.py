@@ -143,6 +143,9 @@ def main() -> int:
             "booking detail",
         )
         harness.check(detail["booking_id"] == booking_id, "booking detail resolves only the authenticated owner's record")
+        null_detail = user_a.rpc("get_booking_details", {"p_booking_id": None})
+        harness.check(null_detail.status >= 400 and null_detail.error_code() == "BOOKING_NOT_FOUND",
+                      "null detail identifier never returns the latest owned booking")
 
         direct_units = user_a.rest("GET", "car_units", {"select": "id", "limit": "1"})
         harness.check(direct_units.status in (401, 403), "authenticated user cannot query car_units directly")
@@ -215,13 +218,7 @@ def main() -> int:
                                                  utc_text(expiry_return), "booking-api-scheduler-expiry", 450_000)
         harness.check(expiry_response.get("ok") is True, "create isolated scheduler-expiration fixture")
         expiry_id = expiry_response["booking"]["booking_id"]
-        expiry_created_at = datetime.fromisoformat(
-            expiry_response["booking"]["created_at"].replace("Z", "+00:00")
-        )
-        scheduler_expiry = expiry_created_at + timedelta(microseconds=1)
-        changed = harness.admin.rest("PATCH", "bookings", {"id": f"eq.{expiry_id}"},
-                                     {"expires_at": utc_text(scheduler_expiry)})
-        harness.require_http(changed, "expire only the isolated scheduler fixture")
+        harness.expire_fixture(expiry_response["booking"], user_a_id)
         expiry_count = harness.admin.rpc("expire_pending_bookings", {"p_batch_size": 100})
         harness.require_http(expiry_count, "service-role expiration RPC")
         harness.check(expiry_count.json() == 1, "trusted bounded expiration transitions one due pending booking")
@@ -243,12 +240,7 @@ def main() -> int:
                                             "booking-api-inline-expiry-old", 450_000)
         harness.check(inline_old.get("ok") is True, "create isolated inline-expiration fixture")
         inline_id = inline_old["booking"]["booking_id"]
-        inline_created_at = datetime.fromisoformat(
-            inline_old["booking"]["created_at"].replace("Z", "+00:00")
-        )
-        changed = harness.admin.rest("PATCH", "bookings", {"id": f"eq.{inline_id}"},
-                                     {"expires_at": utc_text(inline_created_at + timedelta(microseconds=1))})
-        harness.require_http(changed, "expire only the isolated inline fixture")
+        harness.expire_fixture(inline_old["booking"], user_a_id)
         inline_new = harness.create_request(user_b, inventory, utc_text(inline_pickup), utc_text(inline_return),
                                             "booking-api-inline-expiry-new", 450_000)
         harness.check(inline_new.get("ok") is True,
@@ -279,36 +271,34 @@ def main() -> int:
                            {"daily_rate": inventory.daily_rate})
 
         # A business-error JSON response must still commit inline expiration.
+        # A single unit has adjacent reservations: expiration releases the first
+        # interval, but the confirmed second interval blocks a request spanning both.
+        error_inventory = harness.create_inventory(units=1)
         commit_expiry_pickup = datetime.now(timezone.utc) + timedelta(days=75)
-        commit_expiry_return = commit_expiry_pickup + timedelta(days=1)
+        commit_expiry_midpoint = commit_expiry_pickup + timedelta(days=1)
+        commit_expiry_return = commit_expiry_midpoint + timedelta(days=1)
         expired_reservation = harness.create_request(
-            user_a, inventory, utc_text(commit_expiry_pickup), utc_text(commit_expiry_return),
-            "booking-api-expire-on-error-old", inventory.daily_rate,
+            user_a, error_inventory, utc_text(commit_expiry_pickup), utc_text(commit_expiry_midpoint),
+            "booking-api-expire-on-error-old", error_inventory.daily_rate,
         )
         harness.check(expired_reservation.get("ok") is True,
                       "create isolated reservation for expiry-on-business-error scenario")
         active_reservation = harness.create_request(
-            user_b, inventory, utc_text(commit_expiry_pickup), utc_text(commit_expiry_return),
-            "booking-api-expire-on-error-active", inventory.daily_rate,
+            user_b, error_inventory, utc_text(commit_expiry_midpoint), utc_text(commit_expiry_return),
+            "booking-api-expire-on-error-active", error_inventory.daily_rate,
         )
         harness.check(active_reservation.get("ok") is True,
-                      "create second unit reservation for expiry-on-business-error scenario")
+                      "create adjacent reservation on the same single unit")
         confirmed_id = active_reservation["booking"]["booking_id"]
         confirmed = harness.admin.rest("PATCH", "bookings", {"id": f"eq.{confirmed_id}"}, {
             "status": "confirmed", "confirmed_at": utc_text(datetime.now(timezone.utc)),
         })
         harness.require_http(confirmed, "confirm only the isolated blocking fixture")
         expired_id = expired_reservation["booking"]["booking_id"]
-        expired_created = datetime.fromisoformat(
-            expired_reservation["booking"]["created_at"].replace("Z", "+00:00")
-        )
-        expired = harness.admin.rest("PATCH", "bookings", {"id": f"eq.{expired_id}"}, {
-            "expires_at": utc_text(expired_created + timedelta(microseconds=1)),
-        })
-        harness.require_http(expired, "expire only the isolated reservation fixture")
+        harness.expire_fixture(expired_reservation["booking"], user_a_id)
         no_unit = harness.create_request(
-            user_a, inventory, utc_text(commit_expiry_pickup), utc_text(commit_expiry_return),
-            "booking-api-expire-on-error-new", inventory.daily_rate,
+            user_a, error_inventory, utc_text(commit_expiry_pickup), utc_text(commit_expiry_return),
+            "booking-api-expire-on-error-new", error_inventory.daily_rate * 2,
         )
         harness.check(no_unit.get("code") == "NO_AVAILABLE_UNIT",
                       "competing confirmed booking returns a typed no-unit business error")

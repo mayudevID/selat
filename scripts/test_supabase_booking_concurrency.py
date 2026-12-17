@@ -147,12 +147,7 @@ def check_expired_reallocation(harness: Harness, users, round_index: int, base: 
     pickup, returned = utc_text(base + timedelta(days=9)), utc_text(base + timedelta(days=10))
     old = request_booking(users[0][1], inventory, pickup, returned, f"expired-old-{round_index}")
     harness.check(old.get("ok") is True, f"round {round_index}: create pending expiration fixture")
-    created_at = datetime.fromisoformat(old["booking"]["created_at"].replace("Z", "+00:00"))
-    expired_at = utc_text(created_at + timedelta(microseconds=1))
-    patched = harness.admin.rest("PATCH", "bookings", {"id": f"eq.{old['booking']['booking_id']}",
-                                                       "user_id": f"eq.{users[0][0]}"},
-                                 {"expires_at": expired_at})
-    harness.require_http(patched, "expire only the isolated pending test booking")
+    harness.expire_fixture(old["booking"], users[0][0])
     items = [
         (users[1][1], inventory, pickup, returned, f"expired-new-{round_index}-b"),
         (users[2][1], inventory, pickup, returned, f"expired-new-{round_index}-c"),
