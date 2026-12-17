@@ -65,7 +65,7 @@ jobs:
       - name: Validate Android modules
         run: ./gradlew --no-daemon :app:assembleDebug :app:assembleRelease :app:testDebugUnitTest :core:testDebugUnitTest :app:lintDebug :core:lintDebug
 
-      - name: Report executed booking regression tests
+      - name: Report executed booking and payment regression tests
         run: |
           python3 - <<'PY'
           import xml.etree.ElementTree as ET
@@ -75,9 +75,12 @@ jobs:
               "app": {
                   "com.ppm.selat.booking.BookingViewModelTest": 16,
                   "com.ppm.selat.booking.BookingClockAnchorTest": 3,
+                  "com.ppm.selat.payment.sandbox.SandboxPaymentViewModelTest": 13,
               },
               "core": {
                   "com.ppm.selat.core.data.SupabaseBookingRepositoryTest": 8,
+                  "com.ppm.selat.core.data.SupabaseSandboxPaymentRepositoryTest": 10,
+                  "com.ppm.selat.core.data.PaymentEdgeTransportTest": 3,
               },
           }
           for module, required in expected.items():
@@ -96,7 +99,7 @@ jobs:
               for suite, count in required.items():
                   actual = seen.get(suite)
                   if actual is None or actual["tests"] != count or any(actual[k] for k in ("failures", "errors", "skipped")):
-                      raise AssertionError(f"Booking regression suite did not execute successfully: {suite}")
+                      raise AssertionError(f"Booking/payment regression suite did not execute successfully: {suite}")
               print(f"{module} unit tests: {totals}")
           PY
 

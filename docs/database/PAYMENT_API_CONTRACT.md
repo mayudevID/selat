@@ -59,3 +59,7 @@ Official references:
 - https://docs.midtrans.com/docs/get-status-api-requests
 - https://docs.midtrans.com/docs/transaction-status-cycle
 - https://supabase.com/docs/guides/functions/auth-headers
+
+## Android consumer (Phase 7B)
+
+Separate sandbox repository uses only customer Edge Functions; existing PostgREST booking details remain authoritative for the booking state. Amount is parsed from the decimal string into Long and compared with booking snapshot. Status responses must not include checkout capability. A ready checkout URL must exactly match HTTPS sandbox Snap redirection path and allowed token grammar. The URL is transient in memory (single-use, 15-second local lease) and only opens on explicit user action. Browser return triggers refresh, not confirmation. RESUMED-only polling uses 15/30/60-second bounded backoff and verifies an existing pending attempt, then reloads booking and payment history. Manual verification can select historical attempts. No automatic payment-create retry; unknown or reviewing attempt blocks new checkout. Actual Midtrans/Edge Runtime validation remains Phase 7C.

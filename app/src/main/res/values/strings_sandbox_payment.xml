@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sandbox_payment_back">Kembali</string>
+    <string name="sandbox_payment_title">Pembayaran reservasi</string>
+    <string name="sandbox_payment_notice">Midtrans Sandbox — simulasi, tanpa uang sungguhan. Gunakan simulator resmi. Status ditentukan oleh server.</string>
+    <string name="sandbox_payment_review">Pembayaran memerlukan pemeriksaan. Jangan melakukan pembayaran ulang.</string>
+    <string name="sandbox_payment_prepare">Siapkan pembayaran</string>
+    <string name="sandbox_payment_open">Buka checkout Midtrans</string>
+    <string name="sandbox_payment_refresh">Perbarui status</string>
+    <string name="sandbox_payment_history">Riwayat pembayaran</string>
+    <string name="sandbox_payment_verify">Periksa transaksi tertentu</string>
+</resources>

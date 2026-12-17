@@ -38,6 +38,12 @@
                     android:layout_height="wrap_content" android:layout_marginTop="8dp"
                     android:fontFamily="@font/montserrat_medium" android:textColor="@color/black"
                     android:textSize="13sp" android:visibility="gone" />
+                <androidx.appcompat.widget.AppCompatButton android:id="@+id/booking_payment"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:minHeight="48dp" android:layout_marginTop="10dp"
+                    android:backgroundTint="#FFFDC500" android:textColor="@color/black"
+                    android:fontFamily="@font/montserrat_medium" android:textAllCaps="false"
+                    android:text="Bayar sekarang (sandbox)" android:visibility="gone" />
                 <androidx.appcompat.widget.AppCompatButton android:id="@+id/booking_refresh" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:layout_marginTop="10dp" android:backgroundTint="#FFFDC500" android:textColor="@color/black" android:fontFamily="@font/montserrat_medium" android:textAllCaps="false" android:text="Perbarui status" />
                 <androidx.appcompat.widget.AppCompatButton android:id="@+id/booking_cancel" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:layout_marginTop="10dp" android:backgroundTint="#FFFDC500" android:textColor="@color/black" android:fontFamily="@font/montserrat_medium" android:textAllCaps="false" android:text="Batalkan reservasi" />
                 <androidx.appcompat.widget.AppCompatButton android:id="@+id/booking_open_detail" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:layout_marginTop="10dp" android:backgroundTint="#FFFDC500" android:textColor="@color/black" android:fontFamily="@font/montserrat_medium" android:textAllCaps="false" android:text="Lihat detail pemesanan" />

@@ -31,6 +31,7 @@ val useCaseModule = module {
     if (BuildConfig.SUPABASE_AUTH_ENABLED) {
         factory { com.ppm.selat.core.domain.usecase.CarCatalogUseCase(get()) }
         factory { BookingUseCase(get()) }
+        factory { SandboxPaymentUseCase(get()) }
         single<com.ppm.selat.booking.BookingAttemptStore> {
             com.ppm.selat.booking.PreferenceBookingAttemptStore(get(), BuildConfig.SUPABASE_URL)
         }
@@ -58,6 +59,7 @@ val viewModelModule = module {
     if (BuildConfig.SUPABASE_AUTH_ENABLED) {
         viewModel { CatalogHomeViewModel(get(), get()) }
         viewModel { com.ppm.selat.booking.BookingViewModel(get(), get(), get()) }
+        viewModel { com.ppm.selat.payment.sandbox.SandboxPaymentViewModel(get(), get(), get()) }
     }
     viewModel { ProfileViewModel(get()) }
     viewModel { SetPinViewModel(get()) }

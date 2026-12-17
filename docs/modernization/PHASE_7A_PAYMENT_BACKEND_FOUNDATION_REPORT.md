@@ -33,3 +33,7 @@ Engineering defaults: one open attempt per booking, no blind retry of unknown Sn
 ## Targeted fixture remediation
 
 Database CI [49970183679](https://github.com/mayudevID/selat/actions/runs/49970183679) passed Deno checking, all 10 provider boundary tests, migration and public schema lint. pgTAP stopped at payment_foundation_test.sql:40 with invalid configuration parameter name selat.pay.1: 181/225 assertions executed without assertion failures; 44 remaining assertions and subsequent integration steps were not executed. Rename all numeric custom GUC segments to attempt_1 through attempt_10 (only existing fixture IDs), consistently in set_config and current_setting. No production SQL, grants, constraints, provider handler or test assertions changed. Static identifier, writer/reader and 51-assertion plan validation passed. Actual execution remains subject to new CI results.
+
+## Technical acceptance — Phase 7B baseline
+
+Commit c1f1aee: [Supabase Database CI 49971585341](https://github.com/mayudevID/selat/actions/runs/49971585341) and [Android CI 49971585393](https://github.com/mayudevID/selat/actions/runs/49971585393) passed. Actual logs: 225 pgTAP assertions, 10 Deno tests, actual local Auth/PostgREST payment handler contract with only Midtrans mocked, existing backend suites (518 combined tests/assertions), 132 regular Android unit tests and 1 real Kotlin booking HTTP integration. **TECHNICALLY ACCEPTED — READY FOR PHASE 7B.** Actual Midtrans Sandbox transaction and device testing deferred.

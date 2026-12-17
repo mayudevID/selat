@@ -17,6 +17,7 @@ import com.ppm.selat.SelatActivity
 import com.ppm.selat.core.domain.model.BookingStatus
 import com.ppm.selat.core.domain.model.isBookingUuid
 import com.ppm.selat.databinding.ActivityBookingBinding
+import com.ppm.selat.payment.sandbox.SandboxPaymentActivity
 import com.ppm.selat.transaction.TransactionActivity
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
@@ -77,12 +78,20 @@ class BookingActivity : SelatActivity() {
         binding.bookingCancel.setOnClickListener {
             AlertDialog.Builder(this)
                 .setTitle("Batalkan reservasi?")
-                .setMessage("Unit akan dilepaskan apabila reservasi masih menunggu pembayaran.")
+                .setMessage("Unit akan dilepaskan apabila reservasi masih menunggu pembayaran. Jika sudah melakukan pembayaran, periksa status pembayaran terlebih dahulu.")
                 .setNegativeButton("Kembali", null)
                 .setPositiveButton("Batalkan reservasi") { _, _ -> model.cancelBooking() }
                 .show()
         }
         binding.bookingRefresh.setOnClickListener { model.refreshDetail() }
+        binding.bookingPayment.setOnClickListener {
+            val state = model.state.value
+            val receipt = state.displayedReceipt ?: return@setOnClickListener
+            if (state.owner != null && !state.sessionChanged && !state.busy) {
+                startActivity(Intent(this, SandboxPaymentActivity::class.java)
+                    .putExtra(SandboxPaymentActivity.EXTRA_BOOKING_ID, receipt.id))
+            }
+        }
         binding.bookingOpenDetail.setOnClickListener {
             model.state.value.receipt?.id?.let { id ->
                 startActivity(Intent(this, BookingActivity::class.java).putExtra(EXTRA_BOOKING_ID, id))
@@ -115,7 +124,9 @@ class BookingActivity : SelatActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (detailMode && model.state.value.detail == null && model.state.value.owner != null) model.refreshDetail()
+        // A payment may have been verified while this screen was covered.
+        // Always re-read the actual owned booking on return, including receipt mode.
+        if (model.state.value.owner != null && (detailMode || model.state.value.displayedReceipt != null)) model.refreshDetail()
     }
 
     private fun pickDateTime(pickup: Boolean) {
@@ -213,8 +224,11 @@ class BookingActivity : SelatActivity() {
             append("\n${receipt.days} hari × ${formatBookingMoney(receipt.dailyRate)}")
             append("\nTotal: ${formatBookingMoney(receipt.total)}")
             receipt.expiresAt?.let { append("\nBatas reservasi: ${formatBookingTime(it, zone)}") }
-            if (receipt.status == BookingStatus.PENDING_PAYMENT) append("\n\nPembayaran belum tersedia pada tahap pengembangan ini.")
+            if (receipt.status == BookingStatus.PENDING_PAYMENT) append("\n\nPembayaran menggunakan Midtrans Sandbox, tanpa uang sungguhan.")
         }
+        bookingPayment.visibility = if (receipt != null) View.VISIBLE else View.GONE
+        bookingPayment.isEnabled = !state.busy
+        bookingPayment.text = if (receipt?.status == BookingStatus.PENDING_PAYMENT) "Bayar sekarang (sandbox)" else "Lihat pembayaran"
         bookingRefresh.visibility = if (detailMode || receipt != null) View.VISIBLE else View.GONE
         bookingRefresh.isEnabled = !state.busy
         bookingCancel.visibility = if (detailMode && receipt?.status == BookingStatus.PENDING_PAYMENT) View.VISIBLE else View.GONE

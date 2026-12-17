@@ -34,7 +34,7 @@ internal class SupabaseBookingRpcTransport(
     private val currentOwner: () -> String?,
     settings: SupabaseClientSettings,
     httpClient: OkHttpClient,
-) : BookingRpcTransport {
+) : BookingRpcTransport, PaymentEdgeTransport {
     constructor(client: SupabaseClient, settings: SupabaseClientSettings, httpClient: OkHttpClient) : this(
         sessionProvider = {
             client.auth.currentSessionOrNull()?.let { session ->
@@ -53,12 +53,18 @@ internal class SupabaseBookingRpcTransport(
         .callTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
         .build()
 
-    override suspend fun call(owner: String, name: String, parameters: JsonObject): BookingRpcResponse {
+    override suspend fun call(owner: String, name: String, parameters: JsonObject): BookingRpcResponse =
+        send(owner, "/rest/v1/rpc/$name", parameters)
+
+    override suspend fun callFunction(owner: String, route: PaymentEdgeRoute, parameters: JsonObject): BookingRpcResponse =
+        send(owner, "/functions/v1/${route.path}", parameters)
+
+    private suspend fun send(owner: String, path: String, parameters: JsonObject): BookingRpcResponse {
         val session = sessionProvider() ?: throw BookingRpcFailure(BookingError.AUTHENTICATION_REQUIRED)
         if (session.owner != owner) throw BookingRpcFailure(BookingError.AUTHENTICATION_REQUIRED)
         val token = session.accessToken
         val request = Request.Builder()
-            .url("${config.url}/rest/v1/rpc/$name")
+            .url("${config.url}$path")
             .header("apikey", config.publishableKey)
             .header("Authorization", "Bearer $token")
             .header("Accept", "application/json")

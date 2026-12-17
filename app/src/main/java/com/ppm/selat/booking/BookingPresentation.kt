@@ -33,10 +33,14 @@ internal fun bookingCountdownLabel(receipt: BookingReceipt?, remaining: Long?): 
 }
 
 /** Returns false when rendering private data is not allowed. */
-internal fun SelatActivity.bookingSessionAllowed(state: BookingUiState): Boolean {
-    if (state.authentication == AuthenticationState.Initializing && !state.sessionChanged) return false
-    if (state.owner != null && !state.sessionChanged) return true
-    val target = when (state.authentication) {
+internal fun SelatActivity.bookingSessionAllowed(state: BookingUiState): Boolean =
+    ownedSessionAllowed(state.authentication, state.owner, state.sessionChanged)
+
+internal fun SelatActivity.ownedSessionAllowed(authentication: AuthenticationState, owner: String?,
+                                               sessionChanged: Boolean): Boolean {
+    if (authentication == AuthenticationState.Initializing && !sessionChanged) return false
+    if (owner != null && !sessionChanged) return true
+    val target = when (authentication) {
         AuthenticationState.PasswordRecovery -> SupabaseAccountActivity::class.java
         is AuthenticationState.Authenticated -> HomeActivity::class.java
         else -> LoginActivity::class.java
