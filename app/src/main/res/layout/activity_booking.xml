@@ -30,6 +30,14 @@
             <LinearLayout android:id="@+id/booking_detail" android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:orientation="vertical" android:visibility="gone">
                 <TextView android:id="@+id/booking_receipt" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:text="" android:textColor="@color/black" android:textSize="15sp" android:fontFamily="@font/montserrat_bold" />
+                <TextView android:id="@+id/booking_countdown" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:layout_marginTop="12dp"
+                    android:fontFamily="@font/montserrat_bold" android:textColor="@color/black"
+                    android:textSize="18sp" android:visibility="gone" />
+                <TextView android:id="@+id/booking_lifecycle_message" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:layout_marginTop="8dp"
+                    android:fontFamily="@font/montserrat_medium" android:textColor="@color/black"
+                    android:textSize="13sp" android:visibility="gone" />
                 <androidx.appcompat.widget.AppCompatButton android:id="@+id/booking_refresh" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:layout_marginTop="10dp" android:backgroundTint="#FFFDC500" android:textColor="@color/black" android:fontFamily="@font/montserrat_medium" android:textAllCaps="false" android:text="Perbarui status" />
                 <androidx.appcompat.widget.AppCompatButton android:id="@+id/booking_cancel" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:layout_marginTop="10dp" android:backgroundTint="#FFFDC500" android:textColor="@color/black" android:fontFamily="@font/montserrat_medium" android:textAllCaps="false" android:text="Batalkan reservasi" />
                 <androidx.appcompat.widget.AppCompatButton android:id="@+id/booking_open_detail" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:layout_marginTop="10dp" android:backgroundTint="#FFFDC500" android:textColor="@color/black" android:fontFamily="@font/montserrat_medium" android:textAllCaps="false" android:text="Lihat detail pemesanan" />

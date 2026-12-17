@@ -232,3 +232,30 @@ PRICE_CHANGED envelope:
 - ok=false adalah business failure walau HTTP 200.
 - Contoh tanggal dan availability hanya ilustrasi.
 
+## get_booking_lifecycle (Phase 6C)
+
+**Tujuan:** snapshot read-only atas persisted booking lifecycle dan waktu database untuk countdown serta sinkronisasi status dalam satu request.
+
+**Auth:** authenticated dengan profile; ownership ditentukan oleh auth.uid().
+
+**Input:** p_booking_ids uuid[], array satu dimensi dengan 1–1020 elemen non-null. Android mengirim ID unik; batas mengikuti maksimum 51 halaman history berisi 20 record.
+
+**Success:** satu object JSON dengan evaluated_at (timestamptz server) dan bookings (array berisi booking_id uuid, status text, expires_at nullable timestamptz). Missing dan foreign IDs diabaikan secara identik. Respons tidak berisi unit fisik, owner, harga, payment, maupun data pribadi lain.
+
+**Error:** AUTHENTICATION_REQUIRED (P6A01), PROFILE_REQUIRED (P6A02), INVALID_LIFECYCLE_REQUEST (P6C01). Role anon dan service_role tidak diberi EXECUTE.
+
+**Semantics:** status adalah nilai yang tersimpan di database. Deadline yang terlewati tidak otomatis mengubah response menjadi expired. Hanya worker atau transaksi trusted yang dapat mengubah status. Android menampilkan estimasi countdown menggunakan evaluated_at dan monotonic elapsed time; setelah 45 detik tanpa sinkronisasi, waktu dianggap tidak tersedia.
+
+~~~json
+{"p_booking_ids":["f3b61c86-248c-4c9c-9edc-fad48a31c8d8"]}
+~~~
+
+~~~json
+{"evaluated_at":"2026-12-17T03:00:00Z","bookings":[{"booking_id":"f3b61c86-248c-4c9c-9edc-fad48a31c8d8","status":"pending_payment","expires_at":"2026-12-17T03:10:00Z"}]}
+~~~
+
+## Scheduled expiration (Phase 6C)
+
+Migration 20261217000200 memasang named pg_cron job selat-expire-pending-bookings setiap menit, maksimal 500 due pending bookings per eksekusi. Worker existing memakai FOR UPDATE SKIP LOCKED. Inline expiry tetap menjaga correctness alokasi, termasuk ketika scheduler terlambat. Job dan cron log tidak dapat diakses role API. Tidak ada scheduler pada aplikasi Android. Retention job terpisah menghapus log milik dua job Selat yang lebih tua dari 14 hari; bukan booking history.
+
+Scheduler merupakan operational maintenance, bukan SLA expiry tepat per detik. Pada beban normal, status dapat tertunda hingga satu interval ditambah durasi eksekusi; backlog, lock, database downtime atau scheduler failure dapat memperpanjang keterlambatan. Pending legacy tanpa expires_at tidak ditransisikan otomatis. Tidak ada payment confirmation atau otomatis pickup/return.

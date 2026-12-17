@@ -20,6 +20,8 @@ import com.ppm.selat.databinding.ActivityBookingBinding
 import com.ppm.selat.transaction.TransactionActivity
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import org.koin.androidx.viewmodel.ext.android.viewModel
 import java.time.Instant
 import java.time.LocalDateTime
@@ -96,14 +98,24 @@ class BookingActivity : SelatActivity() {
         model.open(target)
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                model.state.collect(::render)
+                model.foregroundStarted()
+                try {
+                    launch { model.state.collect(::render) }
+                    while (isActive) {
+                        model.tickLifecycle()
+                        renderCountdown(model.state.value)
+                        delay(1_000)
+                    }
+                } finally {
+                    model.foregroundStopped()
+                }
             }
         }
     }
 
     override fun onResume() {
         super.onResume()
-        if (detailMode && model.state.value.detail != null) model.refreshDetail()
+        if (detailMode && model.state.value.detail == null && model.state.value.owner != null) model.refreshDetail()
     }
 
     private fun pickDateTime(pickup: Boolean) {
@@ -203,12 +215,28 @@ class BookingActivity : SelatActivity() {
             receipt.expiresAt?.let { append("\nBatas reservasi: ${formatBookingTime(it, zone)}") }
             if (receipt.status == BookingStatus.PENDING_PAYMENT) append("\n\nPembayaran belum tersedia pada tahap pengembangan ini.")
         }
-        bookingRefresh.visibility = if (detailMode) View.VISIBLE else View.GONE
+        bookingRefresh.visibility = if (detailMode || receipt != null) View.VISIBLE else View.GONE
         bookingRefresh.isEnabled = !state.busy
         bookingCancel.visibility = if (detailMode && receipt?.status == BookingStatus.PENDING_PAYMENT) View.VISIBLE else View.GONE
-        bookingCancel.isEnabled = !state.busy
         bookingOpenDetail.visibility = if (!detailMode && receipt != null) View.VISIBLE else View.GONE
         bookingOpenDetail.isEnabled = !state.busy
+        renderCountdown(state)
+    }
+
+    private fun renderCountdown(state: BookingUiState) = with(binding) {
+        if (state.owner == null || state.sessionChanged) {
+            bookingCountdown.visibility = View.GONE
+            bookingLifecycleMessage.visibility = View.GONE
+            return@with
+        }
+        val receipt = state.displayedReceipt
+        val remaining = model.remainingHoldSeconds()
+        val label = bookingCountdownLabel(receipt, remaining)
+        bookingCountdown.text = label.orEmpty()
+        bookingCountdown.visibility = if (label == null) View.GONE else View.VISIBLE
+        bookingLifecycleMessage.text = state.lifecycleError?.let { "Sinkronisasi status: $it" }.orEmpty()
+        bookingLifecycleMessage.visibility = if (state.lifecycleError != null) View.VISIBLE else View.GONE
+        bookingCancel.isEnabled = !state.busy && receipt?.status == BookingStatus.PENDING_PAYMENT && remaining != 0L
     }
 
     companion object {

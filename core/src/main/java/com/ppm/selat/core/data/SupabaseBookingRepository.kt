@@ -80,6 +80,29 @@ internal class SupabaseBookingRepository(private val rpc: BookingRpcTransport) :
         return mutation(owner, "cancel_booking", idParams("p_booking_id", id)) { require(it.id == id) }
     }
 
+    override suspend fun lifecycle(owner: String, ids: List<String>): BookingResult<BookingLifecycleSnapshot> {
+        val unique = ids.distinct()
+        if (unique.size !in 1..1020 || unique.any { !isBookingUuid(it) }) {
+            return BookingResult.Failure(BookingError.INVALID_LIFECYCLE_REQUEST)
+        }
+        return read(owner, "get_booking_lifecycle", buildJsonObject {
+            put("p_booking_ids", JsonArray(unique.map { JsonPrimitive(it) }))
+        }) {
+            val root = it.jsonObject
+            val entries = root.getValue("bookings").jsonArray.map { item ->
+                val row = item.jsonObject
+                BookingLifecycleEntry(row.id("booking_id"), BookingStatus.parse(row.string("status")),
+                    row.optional("expires_at")?.let { timestamp -> OffsetDateTime.parse(timestamp).toInstant() })
+            }
+            // Partial data cannot silently overwrite a view of an owned booking.
+            // The server deliberately omits foreign/missing IDs.
+            val requested = unique.toSet()
+            require(entries.all { it.id in requested } && entries.map { it.id }.distinct().size == entries.size)
+            if (entries.size != requested.size) throw BookingRpcFailure(BookingError.BOOKING_NOT_FOUND)
+            BookingLifecycleSnapshot(root.instant("evaluated_at"), entries)
+        }
+    }
+
     private suspend fun mutation(owner: String, name: String, params: JsonObject,
                                  validate: (BookingReceipt) -> Unit): BookingResult<BookingReceipt> =
         read(owner, name, params) {
@@ -94,7 +117,7 @@ internal class SupabaseBookingRepository(private val rpc: BookingRpcTransport) :
         if (response.status !in 200..299) {
             val code = runCatching { Json.parseToJsonElement(response.body).jsonObject.optional("code") }.getOrNull()
             throw BookingRpcFailure(when {
-                code?.startsWith("P6A") == true -> BookingError.fromCode(code)
+                code?.startsWith("P6A") == true || code == "P6C01" -> BookingError.fromCode(code)
                 response.status == 401 || response.status == 403 -> BookingError.AUTHENTICATION_REQUIRED
                 response.status == 408 || response.status == 504 -> BookingError.TIMEOUT
                 else -> BookingError.BOOKING_INTERNAL_ERROR

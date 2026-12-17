@@ -19,3 +19,12 @@ UAT dilakukan setelah seluruh fase selesai. Developer smoke tests/automated CI t
 - [ ] Phase 7: lakukan sandbox payment E2E, webhook/late payment behavior setelah tersedia.
 
 Catat device/version, backend mode, reproduksi dan hasil tanpa token, key, atau data pribadi. Tidak perlu reset active development database.
+
+## Phase 6C lifecycle checks (deferred UI acceptance)
+
+- [ ] Receipt dan detail menampilkan countdown dari waktu server; perubahan device wall clock tidak mengubah durasi.
+- [ ] Saat countdown nol, UI menunjukkan menunggu konfirmasi, bukan status expired palsu; job kemudian memperbarui status.
+- [ ] Background/resume, rotation, offline, logout/recovery/account switch tidak menampilkan status akun lama atau mengirim mutation ulang.
+- [ ] Clock stale setelah kehilangan koneksi; refresh status dan cancellation/reallocation sesuai server.
+- [ ] History dengan beberapa loaded pages mempertahankan daftar saat lifecycle polling; terminal rows tidak dipoll lagi.
+- [ ] Cron berjalan tanpa aplikasi terbuka dan tidak mengubah confirmed/live pending booking. Verifikasi actual scheduler melalui CI/Studio, bukan hanya tampilan.

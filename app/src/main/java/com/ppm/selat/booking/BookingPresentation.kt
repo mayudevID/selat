@@ -21,10 +21,16 @@ internal fun formatBookingTime(value: Instant?, timezone: String): String =
     value?.let { DateTimeFormatter.ofPattern("dd MMM yyyy, HH:mm XXX", Locale("id", "ID"))
         .withZone(ZoneId.of(timezone)).format(it) + " ($timezone)" } ?: "Belum dipilih"
 
-internal fun bookingStatusLabel(receipt: BookingReceipt): String =
-    if (receipt.status == BookingStatus.PENDING_PAYMENT && receipt.expiresAt?.let { !it.isAfter(Instant.now()) } == true)
-        "Menunggu pembayaran · batas waktu terlewati (perbarui status)"
-    else receipt.status.label
+internal fun bookingStatusLabel(receipt: BookingReceipt): String = receipt.status.label
+
+internal fun bookingCountdownLabel(receipt: BookingReceipt?, remaining: Long?): String? {
+    if (receipt == null || receipt.status != BookingStatus.PENDING_PAYMENT) return null
+    if (receipt.expiresAt == null) return "Batas reservasi tidak tersedia."
+    if (remaining == null) return "Menunggu sinkronisasi waktu server."
+    if (remaining == 0L) return "Batas reservasi terlewati. Menunggu konfirmasi server."
+    return String.format(Locale("id", "ID"), "Sisa reservasi (perkiraan): %02d:%02d",
+        remaining / 60, remaining % 60)
+}
 
 /** Returns false when rendering private data is not allowed. */
 internal fun SelatActivity.bookingSessionAllowed(state: BookingUiState): Boolean {

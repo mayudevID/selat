@@ -27,11 +27,25 @@ internal interface BookingRpcTransport {
 /** Uses the existing Supabase Auth session and PostgREST RPC endpoint. Pin the
  * caller's JWT to this request rather than re-reading a potentially switched
  * session while the request is being sent. No administrative key is used. */
+internal data class BookingSessionCredentials(val owner: String, val accessToken: String)
+
 internal class SupabaseBookingRpcTransport(
-    private val client: SupabaseClient,
+    private val sessionProvider: () -> BookingSessionCredentials?,
+    private val currentOwner: () -> String?,
     settings: SupabaseClientSettings,
     httpClient: OkHttpClient,
 ) : BookingRpcTransport {
+    constructor(client: SupabaseClient, settings: SupabaseClientSettings, httpClient: OkHttpClient) : this(
+        sessionProvider = {
+            client.auth.currentSessionOrNull()?.let { session ->
+                session.user?.id?.let { BookingSessionCredentials(it, session.accessToken) }
+            }
+        },
+        currentOwner = { client.auth.currentUserOrNull()?.id },
+        settings = settings,
+        httpClient = httpClient,
+    )
+
     private val config = SupabaseClientProvider.validate(settings)
     private val http = httpClient.newBuilder()
         .followRedirects(false).followSslRedirects(false)
@@ -40,9 +54,9 @@ internal class SupabaseBookingRpcTransport(
         .build()
 
     override suspend fun call(owner: String, name: String, parameters: JsonObject): BookingRpcResponse {
-        val session = client.auth.currentSessionOrNull()
-        if (session?.user?.id != owner) throw BookingRpcFailure(BookingError.AUTHENTICATION_REQUIRED)
-        val token = session?.accessToken ?: throw BookingRpcFailure(BookingError.AUTHENTICATION_REQUIRED)
+        val session = sessionProvider() ?: throw BookingRpcFailure(BookingError.AUTHENTICATION_REQUIRED)
+        if (session.owner != owner) throw BookingRpcFailure(BookingError.AUTHENTICATION_REQUIRED)
+        val token = session.accessToken
         val request = Request.Builder()
             .url("${config.url}/rest/v1/rpc/$name")
             .header("apikey", config.publishableKey)
@@ -69,7 +83,7 @@ internal class SupabaseBookingRpcTransport(
                 }
             })
         }
-        if (client.auth.currentUserOrNull()?.id != owner) throw BookingRpcFailure(BookingError.AUTHENTICATION_REQUIRED)
+        if (currentOwner() != owner) throw BookingRpcFailure(BookingError.AUTHENTICATION_REQUIRED)
         return result
     }
 }

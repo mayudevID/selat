@@ -127,4 +127,36 @@ class SupabaseBookingRepositoryTest {
         try { repo.history("owner", 20, 0); fail("Cancellation must propagate") }
         catch (_: CancellationException) { }
     }
+
+    @Test fun `lifecycle maps server clock and persisted status and sends unique IDs`() = runTest {
+        val fake = Fake().apply { result = BookingRpcResponse(200,
+            """{"evaluated_at":"2027-01-01T00:16:00Z","bookings":[{"booking_id":"$bookingId",
+              "status":"pending_payment","expires_at":"2027-01-01T00:15:00Z"}]}""") }
+        val repo = SupabaseBookingRepository(fake)
+        val result = repo.lifecycle("owner", listOf(bookingId, bookingId)) as BookingResult.Success
+        assertEquals(Instant.parse("2027-01-01T00:16:00Z"), result.value.evaluatedAt)
+        assertEquals(BookingStatus.PENDING_PAYMENT, result.value.bookings.single().status)
+        assertEquals("get_booking_lifecycle", fake.name)
+        assertEquals("""{"p_booking_ids":["$bookingId"]}""", fake.params.toString())
+    }
+
+    @Test fun `lifecycle rejects invalid batch and missing or unexpected ownership results`() = runTest {
+        val fake = Fake()
+        val repo = SupabaseBookingRepository(fake)
+        assertEquals(BookingResult.Failure(BookingError.INVALID_LIFECYCLE_REQUEST),
+            repo.lifecycle("owner", emptyList()))
+        assertEquals(BookingResult.Failure(BookingError.INVALID_LIFECYCLE_REQUEST),
+            repo.lifecycle("owner", listOf("bad-id")))
+        assertEquals(0, fake.calls)
+        fake.result = BookingRpcResponse(200, """{"evaluated_at":"2027-01-01T00:16:00Z","bookings":[]}""")
+        assertEquals(BookingResult.Failure(BookingError.BOOKING_NOT_FOUND),
+            repo.lifecycle("owner", listOf(bookingId)))
+        fake.result = BookingRpcResponse(200, """{"evaluated_at":"2027-01-01T00:16:00Z","bookings":[
+            {"booking_id":"$car","status":"expired","expires_at":null}]}""")
+        assertEquals(BookingResult.Failure(BookingError.INVALID_RESPONSE),
+            repo.lifecycle("owner", listOf(bookingId)))
+        fake.result = BookingRpcResponse(400, """{"code":"P6C01","message":"INVALID_LIFECYCLE_REQUEST"}""")
+        assertEquals(BookingResult.Failure(BookingError.INVALID_LIFECYCLE_REQUEST),
+            repo.lifecycle("owner", listOf(bookingId)))
+    }
 }

@@ -42,7 +42,10 @@ data class BookingUiState(
     val nextOffset: Int? = null,
     val historyLoaded: Boolean = false,
     val detail: BookingRecord? = null,
+    val clock: BookingClockAnchor? = null,
+    val lifecycleError: String? = null,
 ) {
+    val displayedReceipt get() = detail?.receipt ?: receipt
     val location get() = locations.firstOrNull { it.id == locationId }
     val canEdit get() = owner != null && !busy && attempt == null && receipt == null && locationsLoaded
     val canQuote get() = canEdit && location != null && pickup != null && returned != null
@@ -55,12 +58,18 @@ class BookingViewModel(
     auth: AuthUseCase,
     private val attempts: BookingAttemptStore,
     private val storageDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val elapsedMillis: () -> Long = { android.os.SystemClock.elapsedRealtime() },
 ) : ViewModel() {
     private val mutable = MutableStateFlow(BookingUiState())
     val state = mutable.asStateFlow()
     private var screen: BookingScreen? = null
     private var operation: Job? = null
     private var firstOwner: String? = null
+    private var lifecycleOperation: Job? = null
+    private var lifecycleGeneration = 0L
+    private var foreground = false
+    private var nextLifecycleSyncMillis = 0L
+    private val dueRefreshIds = mutableSetOf<String>()
 
     init {
         viewModelScope.launch {
@@ -71,6 +80,8 @@ class BookingViewModel(
                 if (owner == null || (firstOwner != null && firstOwner != owner)) {
                     operation?.cancel()
                     operation = null
+                    stopLifecycleRequest()
+                    dueRefreshIds.clear()
                     mutable.value = BookingUiState(authentication = authentication,
                         sessionChanged = firstOwner != null)
                     return@collect
@@ -94,7 +105,7 @@ class BookingViewModel(
 
     private fun loadScreen() {
         when (screen) {
-            is BookingScreen.Configure -> loadLocations()
+            is BookingScreen.Configure -> if (mutable.value.receipt != null) refreshDetail() else loadLocations()
             BookingScreen.History -> refreshHistory()
             is BookingScreen.Detail -> refreshDetail()
             null -> Unit
@@ -106,6 +117,7 @@ class BookingViewModel(
     private fun runOperation(block: suspend (String) -> Unit) {
         val owner = mutable.value.owner ?: return
         if (mutable.value.busy || mutable.value.sessionChanged) return
+        stopLifecycleRequest()
         mutable.value = mutable.value.copy(busy = true, message = null)
         operation = viewModelScope.launch {
             try {
@@ -115,7 +127,92 @@ class BookingViewModel(
             } catch (_: Exception) {
                 if (owns(owner)) update { copy(message = "Permintaan tidak dapat diproses. Coba kembali.") }
             } finally {
-                if (owns(owner)) update { copy(busy = false) }
+                if (owns(owner)) {
+                    update { copy(busy = false) }
+                    nextLifecycleSyncMillis = 0L
+                }
+            }
+        }
+    }
+
+    /** Invoked only while the Activity is STARTED. A stopped screen does
+     * not poll, and stopping a screen never cancels a user-initiated mutation. */
+    fun foregroundStarted() {
+        foreground = true
+        nextLifecycleSyncMillis = 0L
+        tickLifecycle()
+    }
+
+    fun foregroundStopped() {
+        foreground = false
+        stopLifecycleRequest()
+    }
+
+    private fun stopLifecycleRequest() {
+        lifecycleGeneration++
+        lifecycleOperation?.cancel()
+        lifecycleOperation = null
+        nextLifecycleSyncMillis = 0L
+    }
+
+    fun remainingHoldSeconds(): Long? {
+        val state = mutable.value
+        val receipt = state.displayedReceipt ?: return null
+        if (receipt.status != BookingStatus.PENDING_PAYMENT) return null
+        return state.clock?.remainingSeconds(receipt.expiresAt, elapsedMillis())
+    }
+
+    /** One read-only batched request for all loaded non-terminal bookings.
+     * No status is inferred from the countdown; only the server changes it. */
+    fun tickLifecycle() {
+        val current = mutable.value
+        val owner = current.owner ?: return
+        if (!foreground || current.sessionChanged || current.busy || lifecycleOperation?.isActive == true) return
+        val receipts = (current.records.map { it.receipt } + listOfNotNull(current.displayedReceipt))
+            .filterNot { it.status.isTerminal }.distinctBy { it.id }
+        if (receipts.isEmpty()) return
+        val now = elapsedMillis()
+        val ids = receipts.map { it.id }
+        dueRefreshIds.retainAll(ids.toSet())
+        val newlyDue = receipts.filter {
+            it.status == BookingStatus.PENDING_PAYMENT &&
+                current.clock?.remainingSeconds(it.expiresAt, now) == 0L &&
+                it.id !in dueRefreshIds
+        }.map { it.id }
+        if (newlyDue.isEmpty() && now < nextLifecycleSyncMillis) return
+        dueRefreshIds.addAll(newlyDue)
+        nextLifecycleSyncMillis = now + SYNC_INTERVAL_MILLIS
+        val generation = ++lifecycleGeneration
+        lifecycleOperation = viewModelScope.launch {
+            try {
+                when (val result = booking.lifecycle(owner, ids)) {
+                    is BookingResult.Success -> {
+                        if (!owns(owner) || !foreground || generation != lifecycleGeneration) return@launch
+                        val entries = result.value.bookings.associateBy { it.id }
+                        if (entries.keys != ids.toSet()) {
+                            update { copy(lifecycleError = BookingError.BOOKING_NOT_FOUND.message) }
+                            return@launch
+                        }
+                        fun merge(receipt: BookingReceipt): BookingReceipt =
+                            entries[receipt.id]?.let { receipt.copy(status = it.status, expiresAt = it.expiresAt) } ?: receipt
+                        update {
+                            copy(clock = BookingClockAnchor(result.value.evaluatedAt, elapsedMillis()),
+                                lifecycleError = null,
+                                records = records.map { it.copy(receipt = merge(it.receipt)) },
+                                receipt = receipt?.let(::merge),
+                                detail = detail?.let { it.copy(receipt = merge(it.receipt)) })
+                        }
+                    }
+                    is BookingResult.Failure -> if (owns(owner) && foreground && generation == lifecycleGeneration) {
+                        update { copy(lifecycleError = result.error.message) }
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                if (owns(owner) && foreground && generation == lifecycleGeneration) {
+                    update { copy(lifecycleError = "Status belum dapat disinkronkan.") }
+                }
             }
         }
     }
@@ -255,7 +352,7 @@ class BookingViewModel(
                     val next = offset + PAGE_SIZE
                     copy(records = (previous + result.value).distinctBy { it.receipt.id },
                         nextOffset = next.takeIf { result.value.size == PAGE_SIZE && next <= 1000 },
-                        historyLoaded = true)
+                        historyLoaded = true, lifecycleError = null)
                 }
                 is BookingResult.Failure -> failure(owner, result)
             }
@@ -263,13 +360,15 @@ class BookingViewModel(
     }
 
     fun refreshDetail() {
-        val id = (screen as? BookingScreen.Detail)?.id ?: return
+        val id = (screen as? BookingScreen.Detail)?.id ?: mutable.value.receipt?.id ?: return
         runOperation { owner -> readDetail(owner, id) }
     }
 
     private suspend fun readDetail(owner: String, id: String) {
         when (val result = booking.detail(owner, id)) {
-            is BookingResult.Success -> if (owns(owner)) update { copy(detail = result.value) }
+            is BookingResult.Success -> if (owns(owner)) update {
+                copy(detail = result.value, receipt = receipt?.let { result.value.receipt }, lifecycleError = null)
+            }
             is BookingResult.Failure -> failure(owner, result)
         }
     }
@@ -284,12 +383,16 @@ class BookingViewModel(
                     readDetail(owner, id)
                 }
                 is BookingResult.Failure -> if (owns(owner)) {
-                    if (result.error == BookingError.BOOKING_EXPIRED || result.error == BookingError.INVALID_BOOKING_STATUS) readDetail(owner, id)
+                    if (result.error.uncertain || result.error == BookingError.BOOKING_EXPIRED ||
+                        result.error == BookingError.INVALID_BOOKING_STATUS) readDetail(owner, id)
                     failure(owner, result)
                 }
             }
         }
     }
 
-    companion object { const val PAGE_SIZE = 20 }
+    companion object {
+        const val PAGE_SIZE = 20
+        const val SYNC_INTERVAL_MILLIS = 15_000L
+    }
 }

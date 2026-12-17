@@ -16,6 +16,8 @@ import com.ppm.selat.booking.BookingViewModel
 import com.ppm.selat.booking.bookingSessionAllowed
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.ppm.selat.core.domain.result.Resource
 import com.ppm.selat.core.domain.model.OrderData
@@ -79,26 +81,39 @@ class TransactionActivity : SelatActivity() {
         bookingViewModel.open(BookingScreen.History)
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                bookingViewModel.state.collect { state ->
-                    if (!bookingSessionAllowed(state)) {
-                        adapter.submitList(emptyList())
-                        binding.rvTransaction.visibility = View.GONE
-                        binding.bookingHistoryFooter.visibility = View.GONE
-                        return@collect
+                bookingViewModel.foregroundStarted()
+                try {
+                    launch {
+                        bookingViewModel.state.collect { state ->
+                            if (!bookingSessionAllowed(state)) {
+                                adapter.submitList(emptyList())
+                                binding.rvTransaction.visibility = View.GONE
+                                binding.bookingHistoryFooter.visibility = View.GONE
+                                return@collect
+                            }
+                            adapter.submitList(state.records)
+                            val hasRows = state.records.isNotEmpty()
+                            binding.rvTransaction.visibility = if (hasRows) View.VISIBLE else View.GONE
+                            binding.loadTransaction.visibility = if (state.busy && !hasRows) View.VISIBLE else View.GONE
+                            binding.emptyTransaction.visibility = if (!state.busy && state.historyLoaded && !hasRows && state.message == null) View.VISIBLE else View.GONE
+                            binding.errorMessageLoadTransaction.visibility = if (!state.busy && !hasRows && state.message != null) View.VISIBLE else View.GONE
+                            binding.transactionErrorText.text = state.message.orEmpty()
+                            binding.bookingHistoryFooter.visibility = if (hasRows || state.historyLoaded) View.VISIBLE else View.GONE
+                            val message = if (state.busy) "Memuat..." else listOfNotNull(state.message,
+                                state.lifecycleError?.let { "Sinkronisasi status: $it" }).joinToString("\n")
+                            binding.bookingHistoryMessage.text = message
+                            binding.bookingHistoryMessage.visibility = if (message.isNotBlank()) View.VISIBLE else View.GONE
+                            binding.bookingHistoryMore.visibility = if (state.nextOffset != null) View.VISIBLE else View.GONE
+                            binding.bookingHistoryMore.isEnabled = !state.busy
+                            binding.bookingHistoryRefresh.isEnabled = !state.busy
+                        }
                     }
-                    adapter.submitList(state.records)
-                    val hasRows = state.records.isNotEmpty()
-                    binding.rvTransaction.visibility = if (hasRows) View.VISIBLE else View.GONE
-                    binding.loadTransaction.visibility = if (state.busy && !hasRows) View.VISIBLE else View.GONE
-                    binding.emptyTransaction.visibility = if (!state.busy && state.historyLoaded && !hasRows && state.message == null) View.VISIBLE else View.GONE
-                    binding.errorMessageLoadTransaction.visibility = if (!state.busy && !hasRows && state.message != null) View.VISIBLE else View.GONE
-                    binding.transactionErrorText.text = state.message.orEmpty()
-                    binding.bookingHistoryFooter.visibility = if (hasRows || state.historyLoaded) View.VISIBLE else View.GONE
-                    binding.bookingHistoryMessage.text = if (state.busy) "Memuat..." else state.message.orEmpty()
-                    binding.bookingHistoryMessage.visibility = if (state.busy || state.message != null) View.VISIBLE else View.GONE
-                    binding.bookingHistoryMore.visibility = if (state.nextOffset != null) View.VISIBLE else View.GONE
-                    binding.bookingHistoryMore.isEnabled = !state.busy
-                    binding.bookingHistoryRefresh.isEnabled = !state.busy
+                    while (isActive) {
+                        bookingViewModel.tickLifecycle()
+                        delay(1_000)
+                    }
+                } finally {
+                    bookingViewModel.foregroundStopped()
                 }
             }
         }

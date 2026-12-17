@@ -32,6 +32,7 @@ enum class BookingStatus(val wire: String, val label: String) {
     COMPLETED("completed", "Selesai"),
     CANCELLED("cancelled", "Dibatalkan"),
     EXPIRED("expired", "Kedaluwarsa");
+    val isTerminal: Boolean get() = this == COMPLETED || this == CANCELLED || this == EXPIRED
     companion object { fun parse(value: String) = entries.first { it.wire == value } }
 }
 
@@ -46,6 +47,9 @@ data class BookingRecord(
     val locationName: String, val address: String, val city: String, val timezone: String,
     val imageReference: String?,
 )
+
+data class BookingLifecycleEntry(val id: String, val status: BookingStatus, val expiresAt: Instant?)
+data class BookingLifecycleSnapshot(val evaluatedAt: Instant, val bookings: List<BookingLifecycleEntry>)
 
 enum class BookingError(val message: String, val uncertain: Boolean = false) {
     AUTHENTICATION_REQUIRED("Sesi tidak tersedia. Silakan masuk kembali.", true),
@@ -69,6 +73,7 @@ enum class BookingError(val message: String, val uncertain: Boolean = false) {
     PRICE_OVERFLOW("Harga tidak dapat dihitung."),
     INVALID_QUOTE_PRECONDITION("Ringkasan harga tidak valid."),
     INVALID_EXPIRATION_BATCH("Batch tidak valid."),
+    INVALID_LIFECYCLE_REQUEST("Permintaan sinkronisasi status tidak valid."),
     NETWORK("Koneksi terganggu. Hasil permintaan belum dapat dipastikan.", true),
     TIMEOUT("Waktu permintaan habis. Coba kembali dengan permintaan yang sama.", true),
     INVALID_RESPONSE("Respons pemesanan tidak dapat dibaca.", true),
@@ -96,6 +101,7 @@ enum class BookingError(val message: String, val uncertain: Boolean = false) {
             "P6A19" -> PRICE_OVERFLOW
             "P6A20" -> INVALID_QUOTE_PRECONDITION
             "P6A21" -> INVALID_EXPIRATION_BATCH
+            "P6C01" -> INVALID_LIFECYCLE_REQUEST
             else -> entries.firstOrNull { it.name == code } ?: BOOKING_INTERNAL_ERROR
         }
     }

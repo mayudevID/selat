@@ -14,6 +14,7 @@ on:
       - 'scripts/test_supabase_auth_profile.py'
       - 'scripts/test_supabase_booking.py'
       - 'scripts/test_supabase_booking_concurrency.py'
+      - 'scripts/test_supabase_booking_scheduler.py'
       - 'scripts/booking_test_support.py'
       - 'scripts/validate_android_build_config.sh'
       - '.github/workflows/supabase-ci.yml'
@@ -29,6 +30,7 @@ on:
       - 'scripts/test_supabase_auth_profile.py'
       - 'scripts/test_supabase_booking.py'
       - 'scripts/test_supabase_booking_concurrency.py'
+      - 'scripts/test_supabase_booking_scheduler.py'
       - 'scripts/booking_test_support.py'
       - 'scripts/validate_android_build_config.sh'
       - '.github/workflows/supabase-ci.yml'
@@ -64,6 +66,10 @@ jobs:
         run: supabase db lint --schema public --fail-on error
       - name: Run database tests
         run: supabase test db
+      - name: Pause only booking cron for deterministic fixture suites
+        run: |
+          docker exec supabase_db_selat-local psql -U postgres -d postgres -v ON_ERROR_STOP=1 -Atc "select cron.alter_job(job_id := jobid, active := false) from cron.job where jobname = 'selat-expire-pending-bookings';"
+          test "$(docker exec supabase_db_selat-local psql -U postgres -d postgres -v ON_ERROR_STOP=1 -Atc "select active from cron.job where jobname = 'selat-expire-pending-bookings';")" = "f"
       - name: Run catalog image bootstrap execution tests
         run: python3 scripts/test_seed_catalog_images.py
       - name: Run catalog image bootstrap against disposable Supabase
@@ -135,6 +141,19 @@ jobs:
           export SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY"
           export SELAT_DISPOSABLE_SUPABASE=1
           python3 scripts/test_supabase_booking_concurrency.py --rounds 3
+      - name: Run scheduled booking lifecycle integration tests
+        run: |
+          env_file="$(mktemp)"
+          trap 'rm -f "$env_file"' EXIT
+          supabase status -o env --override-name api.url=SUPABASE_URL > "$env_file"
+          set -a
+          . "$env_file"
+          set +a
+          export SUPABASE_URL
+          export SUPABASE_ANON_KEY="${ANON_KEY:-${PUBLISHABLE_KEY:-}}"
+          export SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY"
+          export SELAT_DISPOSABLE_SUPABASE=1
+          python3 scripts/test_supabase_booking_scheduler.py
       - name: Stop local Supabase
         if: always()
         run: supabase stop --no-backup

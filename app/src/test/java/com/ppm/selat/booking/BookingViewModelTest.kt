@@ -34,13 +34,14 @@ class BookingViewModelTest {
     private val authState = MutableStateFlow<AuthenticationState>(AuthenticationState.Authenticated("owner-a"))
     private val saved = MemoryStore()
     private val fake = FakeRepository()
+    private var elapsed = 0L
 
     @After fun cleanup() { stores.forEach(ViewModelStore::clear) }
 
     private fun model(target: BookingScreen = BookingScreen.Configure(car)): BookingViewModel {
         val auth = Mockito.mock(AuthUseCase::class.java)
         Mockito.`when`(auth.observeAuthenticationState()).thenReturn(authState)
-        val vm = BookingViewModel(BookingUseCase(fake), auth, saved, main.dispatcher)
+        val vm = BookingViewModel(BookingUseCase(fake), auth, saved, main.dispatcher) { elapsed }
         val store = ViewModelStore()
         store.put("booking", vm)
         stores += store
@@ -78,6 +79,12 @@ class BookingViewModelTest {
         val offsets = mutableListOf<Int>()
         var quoteCalls = 0
         var cancelled = false
+        val lifecycleCalls = mutableListOf<Pair<String, List<String>>>()
+        var lifecycleStatus = BookingStatus.PENDING_PAYMENT
+        var lifecycleError: BookingError? = null
+        var lifecycleHold: CompletableDeferred<Unit>? = null
+        var lifecycleNow = Instant.parse("2027-01-01T00:00:00Z")
+        var lifecycleExpiry: Instant? = lifecycleNow.plusSeconds(2)
         private fun receipt(period: RentalPeriod, status: BookingStatus = BookingStatus.PENDING_PAYMENT,
                             id: String = UUID.randomUUID().toString()) =
             BookingReceipt(id, "SLT-TEST", period, 2, 450000L, 900000L, "IDR",
@@ -113,6 +120,12 @@ class BookingViewModelTest {
         override suspend fun cancel(owner: String, id: String): BookingResult<BookingReceipt> {
             cancelled = true
             return BookingResult.Success(row(id).receipt)
+        }
+        override suspend fun lifecycle(owner: String, ids: List<String>): BookingResult<BookingLifecycleSnapshot> {
+            lifecycleCalls += owner to ids
+            lifecycleHold?.await()
+            return lifecycleError?.let { BookingResult.Failure(it) } ?: BookingResult.Success(
+                BookingLifecycleSnapshot(lifecycleNow, ids.map { BookingLifecycleEntry(it, lifecycleStatus, lifecycleExpiry) }))
         }
     }
 
@@ -238,5 +251,131 @@ class BookingViewModelTest {
         assertEquals(BookingStatus.PENDING_PAYMENT, vm.state.value.detail?.receipt?.status)
         vm.cancelBooking(); runCurrent()
         assertEquals(BookingStatus.CANCELLED, vm.state.value.detail?.receipt?.status)
+    }
+
+    @Test fun `countdown zero requests status immediately but never fabricates expiration`() = runTest(main.dispatcher) {
+        val vm = model(BookingScreen.Detail("60000000-0000-4000-8000-000000000001"))
+        runCurrent()
+        vm.foregroundStarted(); runCurrent()
+        assertEquals(2L, vm.remainingHoldSeconds())
+        assertEquals(1, fake.lifecycleCalls.size)
+        elapsed = 1000L
+        vm.tickLifecycle(); runCurrent()
+        assertEquals(1L, vm.remainingHoldSeconds())
+        assertEquals(1, fake.lifecycleCalls.size)
+        elapsed = 2000L
+        fake.lifecycleNow = fake.lifecycleNow.plusSeconds(2)
+        vm.tickLifecycle(); runCurrent()
+        assertEquals(0L, vm.remainingHoldSeconds())
+        assertEquals(BookingStatus.PENDING_PAYMENT, vm.state.value.detail?.receipt?.status)
+        assertEquals(2, fake.lifecycleCalls.size)
+        elapsed = 3000L
+        vm.tickLifecycle(); runCurrent()
+        assertEquals(2, fake.lifecycleCalls.size)
+        elapsed = 17000L
+        fake.lifecycleStatus = BookingStatus.EXPIRED
+        vm.tickLifecycle(); runCurrent()
+        assertEquals(BookingStatus.EXPIRED, vm.state.value.detail?.receipt?.status)
+        assertNull(vm.remainingHoldSeconds())
+        elapsed = 40000L
+        vm.tickLifecycle(); runCurrent()
+        assertEquals(3, fake.lifecycleCalls.size)
+    }
+
+    @Test fun `foreground stop cancels only read polling and resume immediately resynchronizes`() = runTest(main.dispatcher) {
+        val vm = model(BookingScreen.Detail("60000000-0000-4000-8000-000000000001"))
+        runCurrent()
+        fake.lifecycleHold = CompletableDeferred()
+        vm.foregroundStarted(); runCurrent()
+        assertEquals(1, fake.lifecycleCalls.size)
+        vm.foregroundStopped()
+        fake.lifecycleStatus = BookingStatus.EXPIRED
+        fake.lifecycleHold!!.complete(Unit)
+        runCurrent()
+        elapsed = 60000L
+        vm.tickLifecycle(); runCurrent()
+        assertEquals(1, fake.lifecycleCalls.size)
+        assertEquals(BookingStatus.PENDING_PAYMENT, vm.state.value.detail?.receipt?.status)
+        fake.lifecycleHold = null
+        vm.foregroundStarted(); runCurrent()
+        assertEquals(2, fake.lifecycleCalls.size)
+        assertEquals(BookingStatus.EXPIRED, vm.state.value.detail?.receipt?.status)
+    }
+
+    @Test fun `network error leaves server status unchanged and stale countdown becomes unknown`() = runTest(main.dispatcher) {
+        fake.lifecycleExpiry = fake.lifecycleNow.plusSeconds(120)
+        val vm = model(BookingScreen.Detail("60000000-0000-4000-8000-000000000001"))
+        runCurrent()
+        vm.foregroundStarted(); runCurrent()
+        assertEquals(120L, vm.remainingHoldSeconds())
+        fake.lifecycleError = BookingError.NETWORK
+        elapsed = 15000L
+        vm.tickLifecycle(); runCurrent()
+        assertNotNull(vm.state.value.lifecycleError)
+        assertEquals(105L, vm.remainingHoldSeconds())
+        elapsed = 46000L
+        assertNull(vm.remainingHoldSeconds())
+        assertEquals(BookingStatus.PENDING_PAYMENT, vm.state.value.detail?.receipt?.status)
+        fake.lifecycleError = null
+        fake.lifecycleStatus = BookingStatus.CANCELLED
+        vm.tickLifecycle(); runCurrent()
+        assertNull(vm.state.value.lifecycleError)
+        assertEquals(BookingStatus.CANCELLED, vm.state.value.detail?.receipt?.status)
+    }
+
+    @Test fun `one history sync refreshes all loaded pages without replacing pagination`() = runTest(main.dispatcher) {
+        val vm = model(BookingScreen.History)
+        runCurrent()
+        vm.nextHistory(); runCurrent()
+        val original = vm.state.value.records.map { it.receipt.id }
+        assertEquals(21, original.size)
+        fake.lifecycleStatus = BookingStatus.EXPIRED
+        vm.foregroundStarted(); runCurrent()
+        assertEquals(original, fake.lifecycleCalls.single().second)
+        assertEquals(original, vm.state.value.records.map { it.receipt.id })
+        assertTrue(vm.state.value.records.all { it.receipt.status == BookingStatus.EXPIRED })
+        assertNull(vm.state.value.nextOffset)
+        assertEquals(listOf(0, 20), fake.offsets)
+    }
+
+    @Test fun `account switch discards pending lifecycle response and server clock`() = runTest(main.dispatcher) {
+        val vm = model(BookingScreen.Detail("60000000-0000-4000-8000-000000000001"))
+        runCurrent()
+        fake.lifecycleHold = CompletableDeferred()
+        vm.foregroundStarted(); runCurrent()
+        authState.value = AuthenticationState.Authenticated("owner-b")
+        runCurrent()
+        fake.lifecycleHold!!.complete(Unit)
+        runCurrent()
+        assertTrue(vm.state.value.sessionChanged)
+        assertNull(vm.state.value.clock)
+        assertNull(vm.state.value.detail)
+        elapsed = 60000L
+        vm.tickLifecycle(); runCurrent()
+        assertEquals(1, fake.lifecycleCalls.size)
+    }
+
+    @Test fun `manual cancellation cancels stale polling and keeps server confirmed result`() = runTest(main.dispatcher) {
+        val vm = model(BookingScreen.Detail("60000000-0000-4000-8000-000000000001"))
+        runCurrent()
+        fake.lifecycleHold = CompletableDeferred()
+        vm.foregroundStarted(); runCurrent()
+        vm.cancelBooking(); runCurrent()
+        assertEquals(BookingStatus.CANCELLED, vm.state.value.detail?.receipt?.status)
+        fake.lifecycleHold!!.complete(Unit)
+        runCurrent()
+        assertEquals(BookingStatus.CANCELLED, vm.state.value.detail?.receipt?.status)
+    }
+
+    @Test fun `created receipt also observes server expiration without opening detail`() = runTest(main.dispatcher) {
+        val vm = model()
+        runCurrent(); choose(vm); runCurrent()
+        vm.submit(); runCurrent()
+        val id = vm.state.value.receipt!!.id
+        fake.lifecycleStatus = BookingStatus.EXPIRED
+        vm.foregroundStarted(); runCurrent()
+        assertEquals(listOf(id), fake.lifecycleCalls.single().second)
+        assertEquals(BookingStatus.EXPIRED, vm.state.value.receipt?.status)
+        assertFalse(vm.state.value.canSubmit)
     }
 }

@@ -31,3 +31,7 @@ Perubahan disusun dan diperiksa secara statis terhadap source, API contract, man
 - Phase 6C: scheduled expiry, countdown/refresh policy dan broader Android/backend lifecycle validation. Phase 7: sandbox payment dan trusted confirmation. UAT menyeluruh ditunda.
 
 **Status: IMPLEMENTATION COMPLETE — PENDING ANDROID CI AND RUNTIME VERIFICATION.** Jangan menandai Phase 6B accepted jika build/test gagal. Tidak ada perubahan terhadap active local database, tidak ada migration baru, tidak ada payment implementation.
+
+## Technical acceptance menuju Phase 6C
+
+Commit `208a358`: [Android CI 49961431986](https://github.com/mayudevID/selat/actions/runs/49961431986) sukses pada Firebase legacy dan Supabase migration. Execution logs memuat assembleDebug, assembleRelease, app/core unit tests, app/core lint, dan BuildConfig checks yang berhasil. Jumlah individual tests tidak tercetak pada log. Database baseline Phase 6A `7d8dbfa` sudah lulus. Status **TECHNICALLY ACCEPTED — READY FOR PHASE 6C**; device/UAT belum dijalankan.

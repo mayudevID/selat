@@ -11,4 +11,5 @@ class BookingUseCase(private val repository: IBookingRepository) {
     suspend fun history(owner: String, limit: Int, offset: Int) = repository.history(owner, limit, offset)
     suspend fun detail(owner: String, id: String) = repository.detail(owner, id)
     suspend fun cancel(owner: String, id: String) = repository.cancel(owner, id)
+    suspend fun lifecycle(owner: String, ids: List<String>) = repository.lifecycle(owner, ids)
 }

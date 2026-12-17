@@ -10,4 +10,5 @@ interface IBookingRepository {
     suspend fun history(owner: String, limit: Int, offset: Int): BookingResult<List<BookingRecord>>
     suspend fun detail(owner: String, id: String): BookingResult<BookingRecord>
     suspend fun cancel(owner: String, id: String): BookingResult<BookingReceipt>
+    suspend fun lifecycle(owner: String, ids: List<String>): BookingResult<BookingLifecycleSnapshot>
 }
