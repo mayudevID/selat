@@ -305,6 +305,7 @@ class SandboxPaymentViewModel(
                 is SandboxPaymentResult.Success -> {
                     if (!owns(owner, id, version)) return@runOperation false
                     val prepared = result.value
+                    val checkout = prepared.checkout
                     val attempt = prepared.attempt
                     if (!matches(record, attempt)) {
                         update { copy(loaded = false, message = SandboxPaymentError.PROVIDER_MISMATCH.message) }
@@ -318,16 +319,16 @@ class SandboxPaymentViewModel(
                         loaded = attempt.bookingStatus == record.receipt.status,
                         message = when {
                             attempt.reviewRequired -> SandboxPaymentError.PAYMENT_REVIEW_REQUIRED.message
-                            prepared.checkout != null -> "Checkout sandbox siap dibuka. Tidak ada uang sungguhan."
+                            checkout != null -> "Checkout sandbox siap dibuka. Tidak ada uang sungguhan."
                             attempt.checkoutState != CheckoutState.READY -> "Checkout belum dapat dipastikan. Periksa status; jangan membuat pembayaran baru."
                             else -> "Checkout tidak tersedia. Periksa status dan batas waktu reservasi."
                         }) }
                     // No capability survives leaving the screen, even if the
                     // create request finishes while it is in the background.
-                    if (foreground && checkoutEpoch == foregroundEpoch && prepared.checkout != null &&
+                    if (foreground && checkoutEpoch == foregroundEpoch && checkout != null &&
                         attempt.bookingStatus == BookingStatus.PENDING_PAYMENT &&
                         attempt.status == SandboxPaymentStatus.PENDING && !attempt.reviewRequired) {
-                        lease = Lease(owner, id, attempt.id, prepared.checkout, elapsedMillis())
+                        lease = Lease(owner, id, attempt.id, checkout, elapsedMillis())
                     }
                     true
                 }
