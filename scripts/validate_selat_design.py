@@ -139,6 +139,24 @@ label = nodes(RES / "layout/activity_detail_car.xml")["pay_button_label"]
 assert label.get(ANDROID + "minHeight") == "56dp"
 print("PASS fixed rental CTA outside scroll and MotionScene")
 
+# Description text aligns with the heading when the legacy location icon is
+# GONE: icon spacing belongs to the icon, never to the text.
+detail_views = nodes(RES / "layout/activity_detail_car.xml")
+description_row = detail_views["detail_description_row"]
+description_icon = detail_views["icon_4"]
+description_text = detail_views["desc_4"]
+assert description_row.tag == "LinearLayout"
+assert description_row.get(ANDROID + "orientation") == "horizontal"
+assert description_row.get(ANDROID + "layout_marginHorizontal") == detail_views["location"].get(ANDROID + "layout_marginStart")
+assert list(description_row) == [description_icon, description_text]
+assert description_icon.get(ANDROID + "layout_marginEnd") == "15dp"
+assert description_text.get(ANDROID + "layout_marginStart") is None
+assert description_text.get(ANDROID + "layout_weight") == "1"
+assert detail_views["maps_display"].get(APP + "layout_constraintTop_toBottomOf") == "@id/detail_description_row"
+activity = (ROOT / "app/src/main/java/com/ppm/selat/detail_car/DetailCarActivity.kt").read_text()
+assert "binding.icon4.visibility = View.GONE" in activity
+print("PASS description alignment without hidden legacy icon spacing")
+
 # WCAG contrast of the authored foreground/background design tokens.
 colors = {el.get("name"): el.text for el in ET.parse(RES / "values/selat_design.xml").getroot()
           if el.tag == "color"}

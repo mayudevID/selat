@@ -82,7 +82,7 @@ class DetailCarActivity : SelatActivity() {
         binding.payButton.isClickable = false
         binding.location.text = "Deskripsi"
         findViewById<android.widget.ImageView>(R.id.icon_2).setImageResource(R.drawable.fa6_solid_gear)
-        findViewById<View>(R.id.icon_4).visibility = View.INVISIBLE
+        binding.icon4.visibility = View.GONE
         binding.specification.text = "Informasi kendaraan"
         binding.backButton.setOnClickListener { finish() }
         val id = intent.getStringExtra(EXTRA_CAR_ID)
