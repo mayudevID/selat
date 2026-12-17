@@ -5,6 +5,17 @@ import com.ppm.selat.SelatActivity
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import com.ppm.selat.BuildConfig
+import com.ppm.selat.booking.BookingActivity
+import com.ppm.selat.booking.BookingHistoryAdapter
+import com.ppm.selat.booking.BookingScreen
+import com.ppm.selat.booking.BookingViewModel
+import com.ppm.selat.booking.bookingSessionAllowed
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.ppm.selat.core.domain.result.Resource
 import com.ppm.selat.core.domain.model.OrderData
@@ -21,16 +32,20 @@ import org.koin.androidx.viewmodel.ext.android.viewModel
 class TransactionActivity : SelatActivity() {
 
     private val transactionViewModel: TransactionViewModel by viewModel()
+    private val bookingViewModel: BookingViewModel by viewModel()
     private lateinit var binding: ActivityTransactionBinding
     private lateinit var listTransactionAdapter: ListTransactionAdapter
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (blockLegacyCatalogFlow()) return
         binding = ActivityTransactionBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
         supportActionBar?.hide()
+        if (BuildConfig.SUPABASE_AUTH_ENABLED) {
+            setUpBookingHistory()
+            return
+        }
 
         binding.errorMessageLoadTransaction.visibility = View.GONE
         binding.rvTransaction.visibility = View.GONE
@@ -41,6 +56,59 @@ class TransactionActivity : SelatActivity() {
 
         setUpListener()
         loadData()
+    }
+
+    private fun setUpBookingHistory() {
+        binding.transactionTitle.text = "Riwayat pemesanan"
+        binding.emptyTransaction.text = "Belum ada pemesanan"
+        binding.backButtonTransaction.setOnClickListener { finish() }
+        binding.retryTransactionButton.setOnClickListener { bookingViewModel.refreshHistory() }
+        binding.bookingHistoryRefresh.setOnClickListener { bookingViewModel.refreshHistory() }
+        binding.bookingHistoryMore.setOnClickListener { bookingViewModel.nextHistory() }
+        val adapter = BookingHistoryAdapter { id ->
+            val state = bookingViewModel.state.value
+            if (state.owner != null && !state.sessionChanged) {
+                startActivity(Intent(this, BookingActivity::class.java).putExtra(BookingActivity.EXTRA_BOOKING_ID, id))
+            }
+        }
+        binding.rvTransaction.layoutManager = LinearLayoutManager(this)
+        binding.rvTransaction.adapter = adapter
+        binding.errorMessageLoadTransaction.visibility = View.GONE
+        binding.emptyTransaction.visibility = View.GONE
+        binding.rvTransaction.visibility = View.GONE
+        bookingViewModel.open(BookingScreen.History)
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                bookingViewModel.state.collect { state ->
+                    if (!bookingSessionAllowed(state)) {
+                        adapter.submitList(emptyList())
+                        binding.rvTransaction.visibility = View.GONE
+                        binding.bookingHistoryFooter.visibility = View.GONE
+                        return@collect
+                    }
+                    adapter.submitList(state.records)
+                    val hasRows = state.records.isNotEmpty()
+                    binding.rvTransaction.visibility = if (hasRows) View.VISIBLE else View.GONE
+                    binding.loadTransaction.visibility = if (state.busy && !hasRows) View.VISIBLE else View.GONE
+                    binding.emptyTransaction.visibility = if (!state.busy && state.historyLoaded && !hasRows && state.message == null) View.VISIBLE else View.GONE
+                    binding.errorMessageLoadTransaction.visibility = if (!state.busy && !hasRows && state.message != null) View.VISIBLE else View.GONE
+                    binding.transactionErrorText.text = state.message.orEmpty()
+                    binding.bookingHistoryFooter.visibility = if (hasRows || state.historyLoaded) View.VISIBLE else View.GONE
+                    binding.bookingHistoryMessage.text = if (state.busy) "Memuat..." else state.message.orEmpty()
+                    binding.bookingHistoryMessage.visibility = if (state.busy || state.message != null) View.VISIBLE else View.GONE
+                    binding.bookingHistoryMore.visibility = if (state.nextOffset != null) View.VISIBLE else View.GONE
+                    binding.bookingHistoryMore.isEnabled = !state.busy
+                    binding.bookingHistoryRefresh.isEnabled = !state.busy
+                }
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (BuildConfig.SUPABASE_AUTH_ENABLED && bookingViewModel.state.value.historyLoaded) {
+            bookingViewModel.refreshHistory()
+        }
     }
 
     private fun setUpListener() {

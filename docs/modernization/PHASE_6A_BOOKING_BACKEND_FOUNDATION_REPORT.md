@@ -266,3 +266,7 @@ Lanjutkan setelah disposable stack validation, perbaiki semua failure, lalu eval
 ### Remediation follow-up — SQL literal syntax
 
 Database CI [49957805441](https://github.com/mayudevID/selat/actions/runs/49957805441) pada commit `29c2975` berhasil menjalankan migration dan lint. Delapan dari sepuluh pgTAP suites berhasil; 148 assertions dijalankan tanpa assertion failure, tetapi dua suite berhenti karena syntax error pada literal SQL di assertion baru (`booking_engine_test.sql:101` dan `booking_lifecycle_test.sql:52`). Fixture expiration yang sebelumnya bermasalah telah melewati assertion terkait. Kedua literal diperbaiki menggunakan SQL single-quoted strings dengan escaping apostrof standar. Test plans tetap 19 dan 15; target total 158 tidak berubah. Tidak ada perubahan production RPC, migration, constraint, atau privileges. CI terbaru tetap menjadi technical acceptance gate; API/concurrency belum berjalan pada run gagal tersebut.
+
+### Technical acceptance (baseline for Phase 6B)
+
+Commit `7d8dbfa`: [Database CI 49958396043](https://github.com/mayudevID/selat/actions/runs/49958396043) dan [Android CI 49958395966](https://github.com/mayudevID/selat/actions/runs/49958395966) completed/success. Log aktual: 158 pgTAP assertions, 12 image bootstrap fixture tests, 3 real image bootstrap tests, 18 Storage API, 55 Auth/Profile API, 57 Catalog API, 52 Booking API, dan 63 concurrency assertions (6 skenario × 3 rounds). Migration dan lint berhasil. **TECHNICALLY ACCEPTED — READY FOR PHASE 6B.** UAT ditunda.

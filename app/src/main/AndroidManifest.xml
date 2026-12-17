@@ -87,6 +87,8 @@
                 android:name="android.app.lib_name"
                 android:value="" />
         </activity>
+        <activity android:name=".booking.BookingActivity"
+            android:enabled="${supabaseAuthEnabled}" android:exported="false" />
         <activity
             android:screenOrientation="portrait"
             tools:ignore="LockedOrientationActivity"

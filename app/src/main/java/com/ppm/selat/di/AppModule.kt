@@ -30,6 +30,10 @@ val useCaseModule = module {
     factory<CarUseCase> { CarInteractor(get()) }
     if (BuildConfig.SUPABASE_AUTH_ENABLED) {
         factory { com.ppm.selat.core.domain.usecase.CarCatalogUseCase(get()) }
+        factory { BookingUseCase(get()) }
+        single<com.ppm.selat.booking.BookingAttemptStore> {
+            com.ppm.selat.booking.PreferenceBookingAttemptStore(get(), BuildConfig.SUPABASE_URL)
+        }
     }
     factory<PaymentUseCase> { PaymentInteractor(get()) }
     factory<RegionUseCase> { RegionInteractor(get()) }
@@ -51,7 +55,10 @@ val viewModelModule = module {
     viewModel { RegisterViewModel(get()) }
     viewModel { ResetPasswordViewModel(get()) }
     viewModel { HomeViewModel(get(), get()) }
-    if (BuildConfig.SUPABASE_AUTH_ENABLED) viewModel { CatalogHomeViewModel(get(), get()) }
+    if (BuildConfig.SUPABASE_AUTH_ENABLED) {
+        viewModel { CatalogHomeViewModel(get(), get()) }
+        viewModel { com.ppm.selat.booking.BookingViewModel(get(), get(), get()) }
+    }
     viewModel { ProfileViewModel(get()) }
     viewModel { SetPinViewModel(get()) }
     viewModel { EditProfileViewModel(get(), get()) }

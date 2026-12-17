@@ -93,11 +93,11 @@ class ProfileActivity : SelatActivity() {
         listOf(
             binding.freeUser,
             binding.border1,
-            binding.pembayaranIcon, binding.pembayaranText, binding.pembayaranButton, binding.bigBorder4,
         ).forEach { it.visibility = android.view.View.GONE }
         binding.keamananText.text = "Ubah kata sandi"
-        binding.transaksiText.text = "Lokasi rental"
-        binding.transaksiIcon.setImageResource(R.drawable.ic_baseline_location_on_24)
+        binding.transaksiText.text = "Riwayat pemesanan"
+        binding.pembayaranText.text = "Lokasi rental"
+        binding.pembayaranIcon.setImageResource(R.drawable.ic_baseline_location_on_24)
     }
 
     private fun setUpProfile() {
@@ -198,7 +198,10 @@ class ProfileActivity : SelatActivity() {
         }
 
         binding.pembayaranButton.setOnClickListener {
-            val intent = Intent(this@ProfileActivity, PaymentMethodActivity::class.java)
+            val intent = if (com.ppm.selat.BuildConfig.SUPABASE_AUTH_ENABLED) {
+                Intent(this@ProfileActivity, LocationCarActivity::class.java)
+                    .putExtra(LocationCarActivity.EXTRA_RENTAL_LOCATIONS, true)
+            } else Intent(this@ProfileActivity, PaymentMethodActivity::class.java)
             startActivity(intent)
         }
 
@@ -220,10 +223,7 @@ class ProfileActivity : SelatActivity() {
         }
 
         binding.transaksiButton.setOnClickListener {
-            val intent = if (com.ppm.selat.BuildConfig.SUPABASE_AUTH_ENABLED) {
-                Intent(this@ProfileActivity, LocationCarActivity::class.java).putExtra(LocationCarActivity.EXTRA_RENTAL_LOCATIONS, true)
-            } else Intent(this@ProfileActivity, TransactionActivity::class.java)
-            startActivity(intent)
+            startActivity(Intent(this@ProfileActivity, TransactionActivity::class.java))
         }
     }
 

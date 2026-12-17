@@ -1,0 +1,41 @@
+package com.ppm.selat.booking
+
+import android.content.Intent
+import com.ppm.selat.SelatActivity
+import com.ppm.selat.auth.login.LoginActivity
+import com.ppm.selat.home.HomeActivity
+import com.ppm.selat.migration.SupabaseAccountActivity
+import com.ppm.selat.core.domain.model.AuthenticationState
+import com.ppm.selat.core.domain.model.BookingStatus
+import com.ppm.selat.core.domain.model.BookingReceipt
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.text.NumberFormat
+import java.util.Locale
+
+internal fun formatBookingMoney(amount: Long): String =
+    "Rp" + NumberFormat.getIntegerInstance(Locale("id", "ID")).format(amount)
+
+internal fun formatBookingTime(value: Instant?, timezone: String): String =
+    value?.let { DateTimeFormatter.ofPattern("dd MMM yyyy, HH:mm XXX", Locale("id", "ID"))
+        .withZone(ZoneId.of(timezone)).format(it) + " ($timezone)" } ?: "Belum dipilih"
+
+internal fun bookingStatusLabel(receipt: BookingReceipt): String =
+    if (receipt.status == BookingStatus.PENDING_PAYMENT && receipt.expiresAt?.let { !it.isAfter(Instant.now()) } == true)
+        "Menunggu pembayaran · batas waktu terlewati (perbarui status)"
+    else receipt.status.label
+
+/** Returns false when rendering private data is not allowed. */
+internal fun SelatActivity.bookingSessionAllowed(state: BookingUiState): Boolean {
+    if (state.authentication == AuthenticationState.Initializing && !state.sessionChanged) return false
+    if (state.owner != null && !state.sessionChanged) return true
+    val target = when (state.authentication) {
+        AuthenticationState.PasswordRecovery -> SupabaseAccountActivity::class.java
+        is AuthenticationState.Authenticated -> HomeActivity::class.java
+        else -> LoginActivity::class.java
+    }
+    startActivity(Intent(this, target).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+    finish()
+    return false
+}

@@ -95,6 +95,12 @@ val repositoryModule = module {
     if (BuildConfig.SUPABASE_AUTH_ENABLED) {
         single<CatalogRemoteDataSource> { SupabaseCatalogRemoteDataSource(get()) }
         single<ICarCatalogRepository> { SupabaseCarCatalogRepository(get()) }
+        single<com.ppm.selat.core.data.BookingRpcTransport> {
+            com.ppm.selat.core.data.SupabaseBookingRpcTransport(get(), get(), get())
+        }
+        single<com.ppm.selat.core.domain.repository.IBookingRepository> {
+            com.ppm.selat.core.data.SupabaseBookingRepository(get())
+        }
     }
 
     single<IPaymentRepository> {

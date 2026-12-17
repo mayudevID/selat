@@ -76,6 +76,8 @@ class DetailCarActivity : SelatActivity() {
         }
         binding.statusCar.visibility = View.GONE
         binding.payButton.visibility = View.GONE
+        binding.payButtonLabel.text = "Atur penyewaan"
+        binding.payButton.isClickable = false
         binding.location.text = "Deskripsi"
         findViewById<android.widget.ImageView>(R.id.icon_2).setImageResource(R.drawable.fa6_solid_gear)
         findViewById<View>(R.id.icon_4).visibility = View.INVISIBLE
@@ -93,6 +95,13 @@ class DetailCarActivity : SelatActivity() {
                 is CatalogResource.Success -> {
                     binding.loadBigImageCar.visibility = View.GONE
                     val car = result.data ?: return@observe
+                    binding.payButton.visibility = View.VISIBLE
+                    binding.payButton.isClickable = true
+                    binding.payButton.setOnClickListener {
+                        startActivity(Intent(this, com.ppm.selat.booking.BookingActivity::class.java)
+                            .putExtra(com.ppm.selat.booking.BookingActivity.EXTRA_CAR_ID, car.id)
+                            .putExtra(com.ppm.selat.booking.BookingActivity.EXTRA_CAR_NAME, "${car.manufacturer.name} ${car.name}"))
+                    }
                     binding.typeBrand.text = "${car.manufacturer.name} ${car.name}"
                     binding.yearProduction.text = car.productionYear?.let { "Tahun $it" }.orEmpty()
                     binding.yearProduction.visibility = if (car.productionYear == null) View.GONE else View.VISIBLE
@@ -141,6 +150,8 @@ class DetailCarActivity : SelatActivity() {
                     showGalleryImage()
                 }
                 is CatalogResource.Error -> {
+                    binding.payButton.visibility = View.GONE
+                    binding.payButton.isClickable = false
                     binding.loadBigImageCar.visibility = View.GONE
                     binding.typeBrand.text = "Kendaraan tidak tersedia"
                     binding.bigImageCar.setImageResource(R.drawable.ic_catalog_placeholder)
