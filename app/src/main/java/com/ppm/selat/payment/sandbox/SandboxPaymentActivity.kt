@@ -10,15 +10,20 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.ppm.selat.BuildConfig
+import com.ppm.selat.R
 import com.ppm.selat.SelatActivity
 import com.ppm.selat.booking.formatBookingMoney
 import com.ppm.selat.booking.formatBookingTime
 import com.ppm.selat.booking.ownedSessionAllowed
+import com.ppm.selat.booking.renderBookingStatus
+import com.ppm.selat.booking.renderStatusBadge
 import com.ppm.selat.core.domain.model.BookingStatus
 import com.ppm.selat.core.domain.model.CheckoutState
 import com.ppm.selat.core.domain.model.SandboxPaymentStatus
+import com.ppm.selat.core.domain.model.SandboxPaymentAttempt
 import com.ppm.selat.core.domain.model.isBookingUuid
 import com.ppm.selat.databinding.ActivitySandboxPaymentBinding
+import com.ppm.selat.databinding.ItemSandboxPaymentAttemptBinding
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.isActive
@@ -28,6 +33,9 @@ import org.koin.androidx.viewmodel.ext.android.viewModel
 class SandboxPaymentActivity : SelatActivity() {
     private val model: SandboxPaymentViewModel by viewModel()
     private lateinit var binding: ActivitySandboxPaymentBinding
+    private var renderedAttempts: List<SandboxPaymentAttempt> = emptyList()
+    private var renderedZone: String? = null
+    private var renderedBookingStatus: BookingStatus? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -96,7 +104,13 @@ class SandboxPaymentActivity : SelatActivity() {
         if (!ownedSessionAllowed(state.authentication, state.owner, state.sessionChanged)) {
             paymentContent.visibility = View.INVISIBLE
             paymentBooking.text = ""
+            paymentTotal.text = "—"
+            paymentStatus.text = ""
             paymentAttempts.text = ""
+            paymentAttemptList.removeAllViews()
+            renderedAttempts = emptyList()
+            renderedZone = null
+            renderedBookingStatus = null
             return@with
         }
         paymentContent.visibility = View.VISIBLE
@@ -107,34 +121,18 @@ class SandboxPaymentActivity : SelatActivity() {
         paymentError.visibility = if (state.refreshError == null) View.GONE else View.VISIBLE
         val record = state.record
         val receipt = record?.receipt
+        paymentTotal.text = receipt?.let { formatBookingMoney(it.total) } ?: "—"
+        paymentStatus.visibility = if (receipt == null) View.GONE else View.VISIBLE
+        receipt?.let { paymentStatus.renderBookingStatus(it.status) }
         paymentBooking.text = if (receipt == null || record == null) "Informasi pemesanan belum tersedia." else buildString {
             append("${record.manufacturer} ${record.carName}\n${receipt.number}")
-            append("\nStatus reservasi: ${receipt.status.label}")
-            append("\nTotal: ${formatBookingMoney(receipt.total)}")
             receipt.expiresAt?.let { append("\nBatas reservasi: ${formatBookingTime(it, record.timezone)}") }
             if (receipt.status == BookingStatus.CONFIRMED) append("\nReservasi telah dikonfirmasi oleh server.")
         }
-        paymentAttempts.text = when {
-            state.attempts.isEmpty() && !state.loaded -> "Riwayat pembayaran belum tersedia."
-            state.attempts.isEmpty() -> "Belum ada transaksi pembayaran."
-            else -> state.attempts.joinToString("\n\n") { attempt ->
-                buildString {
-                    val zone = record?.timezone ?: "Asia/Jakarta"
-                    append("Referensi: ${attempt.id.takeLast(8)}")
-                    append("\n${attempt.status.label} · ${formatBookingMoney(attempt.amount)}")
-                    append("\nBatas checkout: ${formatBookingTime(attempt.expiresAt, zone)}")
-                    attempt.paidAt?.let { append("\nTercatat: ${formatBookingTime(it, zone)}") }
-                    attempt.verifiedAt?.let { append("\nDiverifikasi: ${formatBookingTime(it, zone)}") }
-                    if (attempt.status == SandboxPaymentStatus.PENDING && attempt.checkoutState != CheckoutState.READY)
-                        append("\nCheckout belum dapat dipastikan. Periksa status, jangan membuat transaksi baru.")
-                    if (attempt.reviewRequired || (attempt.status == SandboxPaymentStatus.SUCCEEDED &&
-                        receipt?.status in listOf(BookingStatus.PENDING_PAYMENT, BookingStatus.EXPIRED, BookingStatus.CANCELLED))) {
-                        append("\nMemerlukan rekonsiliasi. Jangan membayar ulang.")
-                    }
-                }
-            }
-        }
-        paymentPrepare.visibility = if (receipt?.status == BookingStatus.PENDING_PAYMENT) View.VISIBLE else View.GONE
+        paymentAttempts.visibility = if (state.attempts.isEmpty()) View.VISIBLE else View.GONE
+        paymentAttempts.text = if (state.loaded) "Belum ada transaksi pembayaran." else "Riwayat pembayaran belum tersedia."
+        renderAttempts(state.attempts, record?.timezone ?: "Asia/Jakarta", receipt?.status)
+        paymentPrepare.visibility = if (receipt?.status == BookingStatus.PENDING_PAYMENT && !state.checkoutAvailable) View.VISIBLE else View.GONE
         paymentPrepare.isEnabled = state.canPrepare && !state.checkoutAvailable
         paymentPrepare.text = if (state.pending?.checkoutState == CheckoutState.READY)
             "Siapkan kembali checkout" else "Siapkan pembayaran"
@@ -144,6 +142,42 @@ class SandboxPaymentActivity : SelatActivity() {
         paymentVerifyAttempt.visibility = if (state.attempts.isNotEmpty()) View.VISIBLE else View.GONE
         paymentVerifyAttempt.isEnabled = !state.busy
         paymentReview.visibility = if (state.needsReview) View.VISIBLE else View.GONE
+    }
+
+    private fun renderAttempts(attempts: List<SandboxPaymentAttempt>, zone: String, bookingStatus: BookingStatus?) {
+        if (renderedAttempts == attempts && renderedZone == zone && renderedBookingStatus == bookingStatus) return
+        renderedAttempts = attempts
+        renderedZone = zone
+        renderedBookingStatus = bookingStatus
+        binding.paymentAttemptList.removeAllViews()
+        attempts.forEach { attempt ->
+            val row = ItemSandboxPaymentAttemptBinding.inflate(layoutInflater, binding.paymentAttemptList, false)
+            row.attemptReference.text = "Referensi: ${attempt.id.takeLast(8)}"
+            val (background, foreground) = when (attempt.status) {
+                SandboxPaymentStatus.PENDING -> R.color.selat_brand_soft to R.color.selat_brand_ink
+                SandboxPaymentStatus.SUCCEEDED -> R.color.selat_success_bg to R.color.selat_success_ink
+                SandboxPaymentStatus.FAILED, SandboxPaymentStatus.EXPIRED, SandboxPaymentStatus.CANCELLED ->
+                    R.color.selat_danger_bg to R.color.selat_danger_ink
+            }
+            row.attemptStatus.renderStatusBadge(attempt.status.label, background, foreground)
+            row.attemptAmount.text = formatBookingMoney(attempt.amount)
+            row.attemptDetails.text = buildString {
+                append("Batas checkout: ${formatBookingTime(attempt.expiresAt, zone)}")
+                attempt.paidAt?.let { append("\nTercatat: ${formatBookingTime(it, zone)}") }
+                attempt.verifiedAt?.let { append("\nDiverifikasi: ${formatBookingTime(it, zone)}") }
+            }
+            val reviewMessage = when {
+                attempt.reviewRequired || (attempt.status == SandboxPaymentStatus.SUCCEEDED &&
+                    bookingStatus in listOf(BookingStatus.PENDING_PAYMENT, BookingStatus.EXPIRED, BookingStatus.CANCELLED)) ->
+                    "Memerlukan rekonsiliasi. Jangan membayar ulang."
+                attempt.status == SandboxPaymentStatus.PENDING && attempt.checkoutState != CheckoutState.READY ->
+                    "Checkout belum dapat dipastikan. Periksa status; jangan membuat transaksi baru."
+                else -> null
+            }
+            row.attemptReview.text = reviewMessage.orEmpty()
+            row.attemptReview.visibility = if (reviewMessage == null) View.GONE else View.VISIBLE
+            binding.paymentAttemptList.addView(row.root)
+        }
     }
 
     companion object { const val EXTRA_BOOKING_ID = "sandbox_payment_booking_id" }

@@ -5,7 +5,7 @@
     android:layout_width="match_parent"
     android:paddingHorizontal="36dp"
     android:layout_height="match_parent"
-    android:background="#FFE9E9E9"
+    android:background="@color/selat_canvas"
     tools:context=".profile.ProfileActivity">
 
     <ImageView
@@ -20,7 +20,7 @@
 
     <TextView
         android:id="@+id/title"
-        android:textColor="@color/black"
+        android:textColor="@color/selat_ink"
         android:textSize="16sp"
         android:fontFamily="@font/montserrat_bold"
         android:gravity="center"
@@ -35,7 +35,7 @@
     <TextView
         app:layout_constraintStart_toStartOf="parent"
         android:fontFamily="@font/montserrat_medium"
-        android:textColor="@color/black"
+        android:textColor="@color/selat_ink"
         android:text="Alamat"
         android:layout_marginTop="44dp"
         app:layout_constraintTop_toBottomOf="@+id/back_button_edit"
@@ -51,7 +51,7 @@
         android:layout_width="match_parent"
         android:layout_height="45dp"
         android:layout_gravity="center"
-        android:background="@drawable/bg_edittext">
+        android:background="@drawable/selat_field">
 
         <EditText
             android:id="@+id/edit_text_base"
@@ -87,7 +87,7 @@
         android:layout_marginTop="24dp"
         android:fontFamily="@font/montserrat_regular"
         android:text="Provinsi"
-        android:textColor="@color/black"
+        android:textColor="@color/selat_ink"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/error_text" />
 
@@ -99,7 +99,7 @@
         android:layout_height="wrap_content">
 
         <LinearLayout
-            android:background="@drawable/bg_edittext"
+            android:background="@drawable/selat_field"
             android:layout_width="match_parent"
             android:layout_height="36dp">
 
@@ -138,7 +138,7 @@
         android:layout_marginTop="24dp"
         android:fontFamily="@font/montserrat_regular"
         android:text="Kabupaten/Kota"
-        android:textColor="@color/black"
+        android:textColor="@color/selat_ink"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/layout_provinsi" />
 
@@ -150,7 +150,7 @@
         android:layout_height="wrap_content">
 
         <LinearLayout
-            android:background="@drawable/bg_edittext"
+            android:background="@drawable/selat_field"
             android:layout_width="match_parent"
             android:layout_height="36dp">
 
@@ -189,7 +189,7 @@
         android:layout_marginTop="24dp"
         android:fontFamily="@font/montserrat_regular"
         android:text="Kecamatan"
-        android:textColor="@color/black"
+        android:textColor="@color/selat_ink"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/layout_kabkota" />
 
@@ -201,7 +201,7 @@
         android:layout_height="wrap_content">
 
         <LinearLayout
-            android:background="@drawable/bg_edittext"
+            android:background="@drawable/selat_field"
             android:layout_width="match_parent"
             android:layout_height="36dp">
 
@@ -240,7 +240,7 @@
         android:layout_marginTop="24dp"
         android:fontFamily="@font/montserrat_regular"
         android:text="Kelurahan/Desa/Distrik"
-        android:textColor="@color/black"
+        android:textColor="@color/selat_ink"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/layout_kecamatan" />
 
@@ -252,7 +252,7 @@
         android:layout_height="wrap_content">
 
         <LinearLayout
-            android:background="@drawable/bg_edittext"
+            android:background="@drawable/selat_field"
             android:layout_width="match_parent"
             android:layout_height="36dp">
 

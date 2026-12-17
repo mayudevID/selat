@@ -43,6 +43,10 @@ class LoginActivity : SelatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityLoginBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        if (com.ppm.selat.BuildConfig.SUPABASE_AUTH_ENABLED) {
+            binding.authSocialLabel.visibility = View.GONE
+            binding.authSocialGroup.visibility = View.GONE
+        }
 
         supportActionBar?.hide()
 

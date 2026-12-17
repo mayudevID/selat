@@ -35,12 +35,10 @@ class ListCarManufacturerAdapter(private val listSedan: ArrayList<String>) : Rec
         val data = listSedan[position]
         holder.brand.text = data
         holder.itemView.setOnClickListener {
-            onItemClickCallback.onItemClicked(listSedan[holder.absoluteAdapterPosition])
+            val clicked = holder.bindingAdapterPosition
+            if (clicked != RecyclerView.NO_POSITION) onItemClickCallback.onItemClicked(listSedan[clicked])
         }
-        holder.itemView.margin(right = 5F)
-        if (position == 0) {
-            holder.itemView.margin(left = 36F)
-        }
+        holder.itemView.margin(right = 8F, left = if (position == 0) 20F else 0F)
     }
 
     override fun getItemCount(): Int {

@@ -97,6 +97,9 @@ class ProfileActivity : SelatActivity() {
         binding.keamananText.text = "Ubah kata sandi"
         binding.transaksiText.text = "Riwayat pemesanan"
         binding.pembayaranText.text = "Lokasi rental"
+        binding.keamananButton.contentDescription = binding.keamananText.text
+        binding.transaksiButton.contentDescription = binding.transaksiText.text
+        binding.pembayaranButton.contentDescription = binding.pembayaranText.text
         binding.pembayaranIcon.setImageResource(R.drawable.ic_baseline_location_on_24)
     }
 
@@ -172,6 +175,18 @@ class ProfileActivity : SelatActivity() {
     }
 
     private fun setUpListener() {
+        // The entire visible row is tappable; retain each existing action.
+        listOf(
+            binding.dataPribadiRow to binding.dataPribadiButton,
+            binding.keamananRow to binding.keamananButton,
+            binding.transaksiRow to binding.transaksiButton,
+            binding.pembayaranRow to binding.pembayaranButton,
+            binding.sdankRow to binding.sdankButton,
+            binding.kebijakanPrivasiRow to binding.kebijakanPrivasiButton,
+            binding.pusatBantuanRow to binding.pusatBantuanButton,
+            binding.keluarRow to binding.keluarButton,
+        ).forEach { (row, action) -> row.setOnClickListener { action.performClick() } }
+
         binding.backButton.setOnClickListener {
             finish()
         }

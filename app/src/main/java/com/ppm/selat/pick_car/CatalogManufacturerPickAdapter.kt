@@ -38,10 +38,12 @@ class CatalogManufacturerPickAdapter(
         if (entry != null && logoResource == R.drawable.all_brands_pick) {
             holder.logo.visibility = View.GONE
             val label = TextView(holder.itemView.context).apply {
-                text = entry.name.trim().take(1).uppercase()
+                text = entry.name.trim()
                 gravity = Gravity.CENTER
                 setTextColor(Color.DKGRAY)
-                textSize = 20f
+                textSize = 11f
+                maxLines = 2
+                setPadding(4, 4, 4, 4)
                 typeface = android.graphics.Typeface.DEFAULT_BOLD
                 contentDescription = entry.name
                 layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
@@ -66,8 +68,8 @@ class CatalogManufacturerPickAdapter(
         }
         val density = holder.itemView.resources.displayMetrics.density
         holder.itemView.layoutParams = (holder.itemView.layoutParams as RecyclerView.LayoutParams).apply {
-            marginEnd = (18 * density).toInt()
-            marginStart = if (position == 0) (36 * density).toInt() else 0
+            marginEnd = (10 * density).toInt()
+            marginStart = if (position == 0) (20 * density).toInt() else 0
         }
     }
 

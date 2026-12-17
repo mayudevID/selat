@@ -197,6 +197,9 @@ class BookingActivity : SelatActivity() {
             bookingSubmit.isEnabled = state.canSubmit
             bookingSubmit.text = if (state.attempt != null) "Coba kembali permintaan tersimpan" else "Buat reservasi"
             val quote = state.quote
+            val total = quote?.total ?: state.attempt?.expectedTotal
+            bookingQuoteTotal.text = total?.let(::formatBookingMoney).orEmpty()
+            bookingQuoteTotal.visibility = if (total == null) View.GONE else View.VISIBLE
             bookingSummary.text = when {
                 quote != null -> buildString {
                     append(if (quote.available) "Unit tersedia saat diperiksa" else "Unit tidak tersedia")
@@ -204,25 +207,26 @@ class BookingActivity : SelatActivity() {
                     append("\nBiaya sewa: ${formatBookingMoney(quote.rentalAmount)}")
                     append("\nBiaya tambahan: ${formatBookingMoney(quote.additionalAmount)}")
                     append("\nDiskon: ${formatBookingMoney(quote.discountAmount)}")
-                    append("\nTotal: ${formatBookingMoney(quote.total)}")
                     append("\nHarga dan ketersediaan divalidasi kembali saat reservasi.")
                 }
-                state.attempt != null -> "Permintaan tersimpan\nTotal yang disetujui: ${formatBookingMoney(state.attempt.expectedTotal)}\nRetry memakai periode, harga, dan identitas yang sama."
+                state.attempt != null -> "Permintaan tersimpan. Percobaan ulang memakai periode, harga, dan identitas yang sama."
                 state.availability != null -> if (state.availability.available) "Unit tersedia saat diperiksa." else "Tidak ada unit tersedia."
                 else -> "Pilih periode, lalu periksa ketersediaan dan harga."
             }
         }
         val record = state.detail
         val receipt = record?.receipt ?: state.receipt
+        bookingStatus.visibility = if (receipt == null) View.GONE else View.VISIBLE
+        receipt?.let { bookingStatus.renderBookingStatus(it.status) }
+        bookingReceiptTotal.text = receipt?.let { formatBookingMoney(it.total) } ?: "—"
         bookingReceipt.text = if (receipt == null) "Detail belum tersedia." else buildString {
             val zone = record?.timezone ?: state.quote?.timezone ?: state.location?.timezone ?: "UTC"
             append(record?.let { "${it.manufacturer} ${it.carName}" } ?: carTitle)
-            append("\n${receipt.number}\n${bookingStatusLabel(receipt)}")
+            append("\n${receipt.number}")
             record?.let { append("\n\n${it.locationName}\n${it.address}, ${it.city}") }
             append("\n\nPengambilan: ${formatBookingTime(receipt.period.pickup, zone)}")
             append("\nPengembalian: ${formatBookingTime(receipt.period.returned, zone)}")
             append("\n${receipt.days} hari × ${formatBookingMoney(receipt.dailyRate)}")
-            append("\nTotal: ${formatBookingMoney(receipt.total)}")
             receipt.expiresAt?.let { append("\nBatas reservasi: ${formatBookingTime(it, zone)}") }
             if (receipt.status == BookingStatus.PENDING_PAYMENT) append("\n\nPembayaran menggunakan Midtrans Sandbox, tanpa uang sungguhan.")
         }

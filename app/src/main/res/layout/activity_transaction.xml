@@ -3,24 +3,23 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
-    android:background="#FFE9E9E9"
+    android:background="@color/selat_canvas"
     android:layout_height="match_parent"
     tools:context=".transaction.TransactionActivity">
 
     <ImageView
-        android:src="@drawable/expand_type"
-        android:rotation="180"
+        android:src="@drawable/selat_back" android:padding="12dp" android:contentDescription="Kembali"
         app:layout_constraintTop_toTopOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        android:layout_marginTop="47dp"
-        android:layout_marginStart="36dp"
+        android:layout_marginTop="20dp"
+        android:layout_marginStart="20dp"
         android:id="@+id/back_button_transaction"
-        android:layout_width="24dp"
-        android:layout_height="24dp"/>
+        android:layout_width="48dp"
+        android:layout_height="48dp"/>
 
     <TextView
-        android:textColor="@color/black"
-        android:textSize="16sp"
+        android:textColor="@color/selat_ink"
+        android:textSize="18sp"
         android:fontFamily="@font/montserrat_bold"
         android:gravity="center"
         app:layout_constraintTop_toTopOf="@id/back_button_transaction"
@@ -36,7 +35,7 @@
         android:id="@+id/border"
         app:layout_constraintTop_toBottomOf="@id/back_button_transaction"
         android:layout_width="match_parent"
-        android:layout_height="28dp"/>
+        android:layout_height="16dp"/>
 
     <TextView
         android:id="@+id/empty_transaction"
@@ -46,7 +45,7 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/border"
         android:text="Transaksi kosong saat ini"
-        android:textColor="@color/black"
+        android:textColor="@color/selat_ink"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"/>
 
@@ -62,7 +61,7 @@
         android:layout_height="wrap_content">
 
         <TextView
-            android:textColor="@color/black"
+            android:textColor="@color/selat_ink"
             android:id="@+id/transaction_error_text"
             android:text="Terjadi kesalahan"
             android:fontFamily="@font/montserrat_medium"
@@ -79,7 +78,7 @@
             android:layout_width="150dp"
             android:layout_height="50dp">
             <TextView
-                android:textColor="@color/black"
+                android:textColor="@color/selat_ink"
                 android:fontFamily="@font/montserrat_regular"
                 android:text="Coba kembali"
                 android:layout_gravity="center"
@@ -113,9 +112,9 @@
         android:paddingHorizontal="24dp" android:paddingBottom="12dp" android:visibility="gone"
         app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintBottom_toBottomOf="parent">
-        <TextView android:id="@+id/booking_history_message" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:text="" android:textColor="@color/black" android:textSize="12sp" android:fontFamily="@font/montserrat_medium" />
-        <androidx.appcompat.widget.AppCompatButton android:id="@+id/booking_history_more" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:layout_marginTop="10dp" android:backgroundTint="#FFFDC500" android:textColor="@color/black" android:fontFamily="@font/montserrat_medium" android:textAllCaps="false" android:text="Muat berikutnya" />
-        <androidx.appcompat.widget.AppCompatButton android:id="@+id/booking_history_refresh" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:layout_marginTop="10dp" android:backgroundTint="#FFFDC500" android:textColor="@color/black" android:fontFamily="@font/montserrat_medium" android:textAllCaps="false" android:text="Perbarui riwayat" />
+        <TextView android:id="@+id/booking_history_message" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:text="" android:textColor="@color/selat_ink" android:textSize="12sp" android:fontFamily="@font/montserrat_medium" />
+        <androidx.appcompat.widget.AppCompatButton android:id="@+id/booking_history_more" style="@style/SelatActionSecondary" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:layout_marginTop="10dp" android:text="Muat berikutnya" />
+        <androidx.appcompat.widget.AppCompatButton android:id="@+id/booking_history_refresh" style="@style/SelatActionSecondary" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:layout_marginTop="10dp" android:text="Perbarui riwayat" />
     </LinearLayout>
 
 </androidx.constraintlayout.widget.ConstraintLayout>

@@ -1,50 +1,44 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
-    xmlns:tools="http://schemas.android.com/tools"
-    android:background="#FDC500"
-    android:gravity="center"
-    android:orientation="vertical"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    tools:context=".auth.login.LoginActivity"
-    >
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:fillViewport="true" android:background="@color/selat_canvas">
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:padding="24dp" android:gravity="center_horizontal" android:orientation="vertical">
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:background="@drawable/selat_dark_panel" android:padding="22dp" android:layout_marginBottom="24dp" android:text="SELAT" android:letterSpacing="0.16" android:textColor="@color/selat_brand" android:textSize="24sp" android:fontFamily="@font/montserrat_bold"/>
 
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center"
-        android:textSize="36sp"
-        android:textColor="#353535"
+        android:textSize="28sp"
+        android:textColor="@color/selat_ink"
         android:fontFamily="@font/montserrat_bold"
-        android:text="REGISTER"
+        android:text="Buat akun Anda"
         android:layout_marginBottom="4dp"/>
 
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:textColor="@color/black"
+        android:textColor="@color/selat_ink"
         android:fontFamily="@font/montserrat_regular"
         android:gravity="center"
-        android:textSize="12sp"
-        android:text="Silahkan daftar untuk melanjutkan"
-        android:layout_marginBottom="46dp"/>
+        android:textSize="14sp"
+        android:text="Mulai perjalanan pertama Anda bersama Selat."
+        android:layout_marginBottom="24dp"/>
 
     <LinearLayout
-        android:background="@drawable/bg_edittext"
-        android:layout_width="315dp"
-        android:layout_height="45dp">
+        android:background="@drawable/selat_field" android:gravity="center_vertical"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:minHeight="56dp">
 
         <EditText
             android:id="@+id/name_edit_text"
             android:layout_width="match_parent"
-            android:layout_height="45dp"
-            android:background="@null"
+            android:layout_height="wrap_content" android:minHeight="56dp"
+            android:background="@null" android:textColor="@color/selat_ink" android:textColorHint="@color/selat_muted"
             android:fontFamily="@font/montserrat_regular"
-            android:hint="Name"
+            android:hint="Nama lengkap"
             android:inputType="textPersonName"
             android:paddingHorizontal="13dp"
-            android:textSize="12sp"
+            android:textSize="14sp"
             tools:ignore="TouchTargetSizeCheck" />
 
     </LinearLayout>
@@ -54,27 +48,27 @@
         android:layout_marginBottom="5dp"
         android:id="@+id/name_error"
         android:layout_marginTop="5dp"
-        android:text="error"
+        android:text=""
         android:textSize="13sp"
-        android:layout_height="20dp"
-        android:layout_width="315dp"
-        android:textColor="#FFFF0000"/>
+        android:layout_height="wrap_content" android:minHeight="18dp"
+        android:layout_width="match_parent"
+        android:textColor="@color/selat_danger_ink"/>
 
     <LinearLayout
-        android:background="@drawable/bg_edittext"
-        android:layout_width="315dp"
-        android:layout_height="45dp">
+        android:background="@drawable/selat_field" android:gravity="center_vertical"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:minHeight="56dp">
 
         <EditText
             android:id="@+id/email_edit_text"
             android:layout_width="match_parent"
-            android:layout_height="45dp"
-            android:background="@null"
+            android:layout_height="wrap_content" android:minHeight="56dp"
+            android:background="@null" android:textColor="@color/selat_ink" android:textColorHint="@color/selat_muted"
             android:fontFamily="@font/montserrat_regular"
-            android:hint="Email"
+            android:hint="Alamat email"
             android:inputType="textEmailAddress"
             android:paddingHorizontal="13dp"
-            android:textSize="12sp"
+            android:textSize="14sp"
             tools:ignore="TouchTargetSizeCheck" />
 
     </LinearLayout>
@@ -83,36 +77,36 @@
         android:fontFamily="@font/montserrat_medium"
         android:layout_marginBottom="5dp"
         android:id="@+id/email_error"
-        android:layout_height="20dp"
+        android:layout_height="wrap_content" android:minHeight="18dp"
         android:layout_marginTop="5dp"
-        android:text="error"
+        android:text=""
         android:textSize="13sp"
-        android:layout_width="315dp"
-        android:textColor="#FFFF0000"/>
+        android:layout_width="match_parent"
+        android:textColor="@color/selat_danger_ink"/>
 
     <LinearLayout
-        android:background="@drawable/bg_edittext"
-        android:layout_width="315dp"
-        android:layout_height="45dp">
+        android:background="@drawable/selat_field" android:gravity="center_vertical"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:minHeight="56dp">
 
             <EditText
                 android:id="@+id/pass_edit_text"
                 android:layout_width="0dp"
-                android:layout_height="45dp"
+                android:layout_height="wrap_content" android:minHeight="56dp"
                 android:layout_weight="1"
-                android:background="@null"
+                android:background="@null" android:textColor="@color/selat_ink" android:textColorHint="@color/selat_muted"
                 android:fontFamily="@font/montserrat_regular"
-                android:hint="Password"
+                android:hint="Kata sandi"
                 android:inputType="textPassword"
                 android:paddingHorizontal="13dp"
-                android:textSize="12sp"
+                android:textSize="14sp"
                 tools:ignore="TouchTargetSizeCheck" />
 
             <ImageButton
                 android:id="@+id/pass_obsecure"
-                android:background="@color/white"
-                android:layout_width="24dp"
-                android:layout_height="24dp"
+                android:background="@null"
+                android:layout_width="48dp"
+                android:layout_height="48dp" android:padding="12dp" android:scaleType="fitCenter" android:contentDescription="Tampilkan atau sembunyikan kata sandi"
                 android:layout_gravity="center"
                 android:layout_marginEnd="13dp"
                 android:src="@drawable/ic_akar_icons_eye"
@@ -124,36 +118,36 @@
         android:fontFamily="@font/montserrat_medium"
         android:layout_marginBottom="5dp"
         android:id="@+id/password_error"
-        android:layout_height="20dp"
+        android:layout_height="wrap_content" android:minHeight="18dp"
         android:layout_marginTop="5dp"
-        android:text="error"
+        android:text=""
         android:textSize="13sp"
-        android:layout_width="315dp"
-        android:textColor="#FFFF0000"/>
+        android:layout_width="match_parent"
+        android:textColor="@color/selat_danger_ink"/>
 
     <LinearLayout
-        android:background="@drawable/bg_edittext"
-        android:layout_width="315dp"
-        android:layout_height="45dp">
+        android:background="@drawable/selat_field" android:gravity="center_vertical"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:minHeight="56dp">
 
             <EditText
                 android:id="@+id/confirm_pass_edit_text"
                 android:layout_width="0dp"
-                android:layout_height="45dp"
+                android:layout_height="wrap_content" android:minHeight="56dp"
                 android:layout_weight="1"
-                android:background="@null"
+                android:background="@null" android:textColor="@color/selat_ink" android:textColorHint="@color/selat_muted"
                 android:fontFamily="@font/montserrat_regular"
-                android:hint="Confirm Password"
+                android:hint="Konfirmasi kata sandi"
                 android:inputType="textPassword"
                 android:paddingHorizontal="13dp"
-                android:textSize="12sp"
+                android:textSize="14sp"
                 tools:ignore="TouchTargetSizeCheck" />
 
             <ImageButton
                 android:id="@+id/confirm_pass_obsecure"
-                android:background="@color/white"
-                android:layout_width="24dp"
-                android:layout_height="24dp"
+                android:background="@null"
+                android:layout_width="48dp"
+                android:layout_height="48dp" android:padding="12dp" android:scaleType="fitCenter" android:contentDescription="Tampilkan atau sembunyikan kata sandi"
                 android:layout_gravity="center"
                 android:layout_marginEnd="13dp"
                 android:src="@drawable/ic_akar_icons_eye"
@@ -165,17 +159,17 @@
         android:fontFamily="@font/montserrat_medium"
         android:layout_marginBottom="25dp"
         android:id="@+id/confirm_password_error"
-        android:layout_height="20dp"
-        android:layout_width="315dp"
+        android:layout_height="wrap_content" android:minHeight="18dp"
+        android:layout_width="match_parent"
         android:layout_marginTop="5dp"
-        android:text="error"
+        android:text=""
         android:textSize="13sp"
-        android:textColor="#FFFF0000"/>
+        android:textColor="@color/selat_danger_ink"/>
 
     <FrameLayout
-        android:layout_width="315dp"
+        android:layout_width="match_parent"
         android:layout_height="53dp"
-        android:layout_marginBottom="32dp"
+        android:layout_marginBottom="16dp"
         >
 
         <LinearLayout
@@ -196,20 +190,20 @@
 
         <TextView
             android:id="@+id/register_button"
-            android:layout_width="315dp"
+            android:layout_width="match_parent"
             android:layout_height="53dp"
 
-            android:background="@drawable/bg_button_login"
+            android:background="@drawable/selat_action_primary"
             android:fontFamily="@font/montserrat_bold"
             android:foreground="?android:attr/selectableItemBackground"
             android:gravity="center"
             android:text="Daftar"
-            android:textColor="@color/white" />
+            android:textColor="@color/selat_ink" />
 
     </FrameLayout>
 
-    <TextView
-        android:layout_marginBottom="32dp"
+    <TextView android:id="@+id/auth_social_label"
+        android:layout_marginBottom="16dp"
         android:fontFamily="@font/montserrat_regular"
         android:gravity="center"
         android:textSize="11sp"
@@ -218,7 +212,7 @@
         android:layout_height="wrap_content"
         android:textColor="#525252"/>
 
-    <LinearLayout
+    <LinearLayout android:id="@+id/auth_social_group"
         android:layout_marginBottom="12dp"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content">
@@ -258,19 +252,20 @@
         android:layout_height="wrap_content">
         <TextView
             android:fontFamily="@font/montserrat_regular"
-            android:textSize="12sp"
-            android:textColor="@color/black"
+            android:textSize="14sp"
+            android:textColor="@color/selat_ink"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="Sudah punya akun? "/>
         <TextView
             android:id="@+id/back_to_login"
             android:fontFamily="@font/montserrat_regular"
-            android:textSize="12sp"
-            android:textColor="#00509D"
+            android:textSize="14sp"
+            android:textColor="@color/selat_brand_ink"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="Masuk"/>
     </LinearLayout>
 
 </LinearLayout>
+</ScrollView>

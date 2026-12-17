@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:layout_marginTop="12dp" android:background="@drawable/selat_field" android:padding="14dp">
+    <TextView android:id="@+id/attempt_reference" style="@style/SelatBody" android:textColor="@color/selat_muted" android:textSize="12sp" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+    <TextView android:id="@+id/attempt_status" style="@style/SelatBody" android:layout_width="match_parent" android:layout_height="wrap_content" android:padding="10dp" android:layout_marginTop="8dp"/>
+    <TextView android:id="@+id/attempt_amount" style="@style/SelatSectionTitle" android:textSize="20sp" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp"/>
+    <TextView android:id="@+id/attempt_details" style="@style/SelatBody" android:textColor="@color/selat_muted" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp"/>
+    <TextView android:id="@+id/attempt_review" style="@style/SelatBody" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:background="@drawable/selat_notice" android:textColor="@color/selat_brand_ink" android:padding="10dp" android:visibility="gone"/>
+</LinearLayout>

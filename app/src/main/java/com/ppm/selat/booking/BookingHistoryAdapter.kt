@@ -22,9 +22,10 @@ internal class BookingHistoryAdapter(private val open: (String) -> Unit) :
         with(holder.binding) {
             bookingRowName.text = "${record.manufacturer} ${record.carName}"
             bookingRowNumber.text = receipt.number
-            bookingRowStatus.text = bookingStatusLabel(receipt)
-            bookingRowPeriod.text = formatBookingTime(receipt.period.pickup, record.timezone) +
-                "\n" + formatBookingTime(receipt.period.returned, record.timezone)
+            bookingRowStatus.renderBookingStatus(receipt.status)
+            bookingRowPeriod.text = "${record.locationName}\nPengambilan: " +
+                formatBookingTime(receipt.period.pickup, record.timezone) +
+                "\nPengembalian: " + formatBookingTime(receipt.period.returned, record.timezone)
             bookingRowPrice.text = formatBookingMoney(receipt.total)
             root.setOnClickListener { open(receipt.id) }
         }

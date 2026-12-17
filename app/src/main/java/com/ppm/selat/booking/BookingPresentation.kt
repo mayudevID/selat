@@ -1,6 +1,10 @@
 package com.ppm.selat.booking
 
 import android.content.Intent
+import android.graphics.drawable.GradientDrawable
+import android.widget.TextView
+import androidx.core.content.ContextCompat
+import com.ppm.selat.R
 import com.ppm.selat.SelatActivity
 import com.ppm.selat.auth.login.LoginActivity
 import com.ppm.selat.home.HomeActivity
@@ -22,6 +26,27 @@ internal fun formatBookingTime(value: Instant?, timezone: String): String =
         .withZone(ZoneId.of(timezone)).format(it) + " ($timezone)" } ?: "Belum dipilih"
 
 internal fun bookingStatusLabel(receipt: BookingReceipt): String = receipt.status.label
+
+/** Presentation only: always color the persisted status, never infer it from the clock. */
+internal fun TextView.renderBookingStatus(status: BookingStatus) {
+    val (backgroundColor, foregroundColor) = when (status) {
+        BookingStatus.PENDING_PAYMENT -> R.color.selat_brand_soft to R.color.selat_brand_ink
+        BookingStatus.CONFIRMED, BookingStatus.IN_PROGRESS, BookingStatus.COMPLETED ->
+            R.color.selat_success_bg to R.color.selat_success_ink
+        BookingStatus.CANCELLED, BookingStatus.EXPIRED ->
+            R.color.selat_danger_bg to R.color.selat_danger_ink
+    }
+    renderStatusBadge(status.label, backgroundColor, foregroundColor)
+}
+
+internal fun TextView.renderStatusBadge(label: String, backgroundColor: Int, foregroundColor: Int) {
+    text = label
+    setTextColor(ContextCompat.getColor(context, foregroundColor))
+    background = GradientDrawable().apply {
+        cornerRadius = 12 * resources.displayMetrics.density
+        setColor(ContextCompat.getColor(context, backgroundColor))
+    }
+}
 
 internal fun bookingCountdownLabel(receipt: BookingReceipt?, remaining: Long?): String? {
     if (receipt == null || receipt.status != BookingStatus.PENDING_PAYMENT) return null

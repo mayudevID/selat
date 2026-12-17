@@ -1,0 +1,29 @@
+# Pre-Phase 8 — UI visual refinement
+
+## Baseline and audit
+
+Baseline 77ed0d85d7085f9e13d4368aa9147b7dcecd76bf: Database CI 49996318310 and Android CI 49996318402 both passed (574 backend assertions/tests, 158 regular Android unit tests per mode, one actual booking HTTP test). Phase 7C actual Midtrans/Edge/webhook/Cron acceptance remains pending.
+
+Layout/source audit: original student-era home used heavy elevations, a fixed-width name, small chips and cropped/scaled images. Login/register used fixed 315dp forms and an all-yellow surface; unsupported social options visible. Vehicle detail contained sample vehicle data in layout defaults, fixed image widths and 10sp descriptions. Profile displayed fixed-position small icons and dummy personal information. Phase 6/7 booking and payment screens were long text blocks with equally weighted yellow buttons; booking and payment histories lacked clear status and price hierarchy. This is a source audit, not an emulator screenshot or measured usability study.
+
+## Design direction
+
+Keep Selat's existing #FDC500 brand and Montserrat assets; introduce charcoal #18232F, neutral canvas #F5F6F8, white bordered cards, consistent type/spacing, 14/20dp radii and 48–52dp targets for new main controls. Yellow for primary action, white outlined secondary, red-tinted destructive, semantic status backgrounds with readable text. Light theme is deliberately consistent under system night settings because original surfaces do not have a complete dark theme. Existing splash/onboarding branding and legacy payment routes retained.
+
+## Changes
+
+- Home: editorial Selat header, responsive account card, full-width search, brand section and catalogue cards. No fake promotions or ratings.
+- Supabase catalog cards: dedicated horizontal and result item layouts with actual server image/name/type/year/seats/daily rate and neutral vector fallback. Remove exaggerated image scale/translation; use normal crop. Legacy Firebase car card layouts retained. Manufacturer chips are larger; unknown logo fallback uses actual manufacturer name.
+- Search/filter: clearer surface and controls; search row no longer overflows by allocating remaining width after back button. Vehicle detail: responsive photo width, neutral image fallback, no fabricated loading defaults, readable specifications, darker price panel, yellow booking action; MotionLayout preserved.
+- Login/register: scrollable responsive form, neutral background and brand header, explicit email/password hints and larger controls, no dummy error text; unsupported social options hidden only in Supabase mode. Recovery, edit profile/address, change password, rental location and account fallback receive palette/form surface updates. No auth logic changed.
+- Profile and personal information: scrollable grouped cards, full clickable menu rows forwarding existing actions, larger controls; remove sample personal data.
+- Booking: dedicated vehicle/location, rental period and price cards, distinct primary/secondary/destructive actions, large server-authoritative total and persisted status. Countdown and messages remain server-based; no change to validation/availability/hold/submit state machine.
+- Booking history: semantic status, location, labeled rental timestamps and total.
+- Payment: sandbox notice retained, separate actual booking status/total, primary checkout action, per-attempt cards with independently rendered payment state and review notices, no optimistic confirmation or sensitive capability display. Existing ViewModel, leases, browser navigation, reconciliation, and provider contract unchanged.
+- Shared resource tokens, button selectors (including disabled states), status renderer and vector icons. No new dependencies, backend, database, payment or auth repository changes.
+
+## Validation and limitations
+
+New static UI contract script parses changed XML, checks key view IDs/types/styles and text-token contrast, executed by Android CI before Gradle. Remote source tree checks performed before commit. No Android SDK/Gradle/emulator available to run device screenshots or build locally; CI compilation, lint and existing regression suites must pass. Actual appearance, narrow widths, 200% font scale, long vehicle names, light/night system setting, keyboard, empty/loading/error, rotation and checkout return require device UAT. No vehicle photography was added: real licensed catalog photos must be provided/seeded through existing storage setup for portfolio screenshots; placeholder is intentionally generic. No actual Midtrans settlement tested. No claim of production-ready design or screenshot verification. Full visual polish of peripheral legacy-only screens and dark theme is outside this targeted pass.
+
+**Status: UI REFINEMENT IMPLEMENTED — PENDING ANDROID CI AND DEVICE VISUAL VALIDATION.** Preserve feature freeze, perform actual Phase 7C sandbox acceptance and proceed to Phase 8 security/testing.

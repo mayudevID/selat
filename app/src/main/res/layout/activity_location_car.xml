@@ -41,7 +41,7 @@
         android:paddingVertical="10dp"
         android:background="@drawable/bg_dialog_border"
         android:text="Lokasi Rental"
-        android:textColor="@color/black"
+        android:textColor="@color/selat_ink"
         android:textStyle="bold"
         android:visibility="gone" />
 
@@ -60,7 +60,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:padding="16dp"
-            android:textColor="@color/black"
+            android:textColor="@color/selat_ink"
             android:textSize="13sp" />
     </ScrollView>
 

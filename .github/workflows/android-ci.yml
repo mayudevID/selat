@@ -37,6 +37,9 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v7
 
+      - name: Validate Selat visual resource contracts
+        run: python3 scripts/validate_selat_design.py
+
       - name: Set up JDK 17
         uses: actions/setup-java@v6
         with:

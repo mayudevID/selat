@@ -8,7 +8,7 @@
             android:layout_width="wrap_content"
             app:layout_constraintTop_toBottomOf="parent"
             app:layout_constraintStart_toStartOf="parent"
-            android:layout_marginStart="36dp"
+            android:layout_marginStart="20dp"
             android:id="@+id/specification" />
     </ConstraintSet>
 
@@ -24,7 +24,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             app:layout_constraintTop_toBottomOf="@id/detail_cardview"
-            android:layout_marginStart="36dp"
+            android:layout_marginStart="20dp"
             app:layout_constraintStart_toStartOf="parent"
             android:layout_marginTop="16dp" />
     </ConstraintSet>
