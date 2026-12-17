@@ -177,6 +177,27 @@ for slug, fill in (("daihatsu", "#d32126"), ("mitsubishi", "#e60012")):
 assert 'else -> R.drawable.all_brands_pick' in adapter
 print("PASS seeded Daihatsu and Mitsubishi transparent local brand symbols")
 
+# Catalog rendering uses standard AndroidX scrolling widgets and one
+# scrolling result host; loading/empty states cannot move the header.
+home_layout = ET.parse(RES / "layout/activity_home.xml").getroot()
+pick_layout = ET.parse(RES / "layout/activity_pick_car.xml").getroot()
+for root in (home_layout, pick_layout):
+    assert all("com.factor.bouncy" not in node.tag for node in root.iter())
+home_views = nodes(RES / "layout/activity_home.xml")
+for ident in ("rv_list_car_brands", "rv_list_sedan", "rv_list_suv"):
+    assert home_views[ident].tag == "androidx.recyclerview.widget.RecyclerView"
+pick_views = nodes(RES / "layout/activity_pick_car.xml")
+assert pick_views["rv_list_manufacturer_car_to_pick"].tag == "androidx.recyclerview.widget.RecyclerView"
+assert pick_views["rv_list_manufacturer_car_to_pick"].get(ANDROID + "nestedScrollingEnabled") == "false"
+result_host = pick_views["catalog_results"]
+assert result_host in list(pick_layout)
+assert result_host.get(APP + "layout_behavior") == "@string/appbar_scrolling_view_behavior"
+assert list(result_host) == [pick_views[name] for name in ("nsv_data_load", "nsv_data_loading", "nsv_data_missing")]
+assert all(node.get(APP + "layout_anchor") is None for node in pick_layout.iter())
+assert pick_views["rv_list_available_car_to_pick"].get(ANDROID + "layout_height") == "match_parent"
+assert "notifyDataSetChanged()" not in adapter
+print("PASS stable catalog scroll containers and targeted manufacturer updates")
+
 # WCAG contrast of the authored foreground/background design tokens.
 colors = {el.get("name"): el.text for el in ET.parse(RES / "values/selat_design.xml").getroot()
           if el.tag == "color"}

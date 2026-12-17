@@ -81,8 +81,22 @@ class PickCarActivity : SelatActivity() {
             savedInstanceState.getString(STATE_TYPE)?.trim()?.lowercase()
         } else intent.getStringExtra(EXTRA_VEHICLE_TYPE)?.trim()?.lowercase()
         binding.typeCarRecent.text = selectedVehicleType?.replaceFirstChar(Char::uppercase) ?: "Semua tipe"
-        setAppBarTitle()
+        // Keep the selector and filter visible while the catalog results scroll.
+        (binding.collapisngToolbar.layoutParams as com.google.android.material.appbar.AppBarLayout.LayoutParams).let {
+            it.scrollFlags = 0
+            binding.collapisngToolbar.layoutParams = it
+        }
+        binding.appBarLayout.setExpanded(true, false)
         binding.rvListManufacturerCarToPick.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
+        binding.rvListManufacturerCarToPick.isNestedScrollingEnabled = false
+        binding.rvListManufacturerCarToPick.itemAnimator = null
+        val manufacturerAdapter = CatalogManufacturerPickAdapter(emptyList(), selectedManufacturerId) { value ->
+            if (selectedManufacturerId != value) {
+                selectedManufacturerId = value
+                loadCatalogSelection()
+            }
+        }
+        binding.rvListManufacturerCarToPick.adapter = manufacturerAdapter
         catalogAdapter = CatalogSearchAdapter { item ->
             startActivity(Intent(this, DetailCarActivity::class.java).putExtra(DetailCarActivity.EXTRA_CAR_ID, item.id))
         }
@@ -106,7 +120,6 @@ class PickCarActivity : SelatActivity() {
                 loadCatalogSelection()
             }
         }
-        binding.rvListManufacturerCarToPick.adapter = ListCarManufacturerToPickAdapter(arrayListOf(R.drawable.all_brands_pick), 0)
         catalogViewModel.authentication.observe(this) { state ->
             when (state) {
                 is AuthenticationState.Authenticated, AuthenticationState.Initializing, null -> Unit
@@ -120,13 +133,7 @@ class PickCarActivity : SelatActivity() {
         catalogViewModel.manufacturers.observe(this) { state ->
             if (state is CatalogResource.Success) {
                 catalogManufacturers = state.data.orEmpty()
-                val adapter = CatalogManufacturerPickAdapter(catalogManufacturers, selectedManufacturerId) { value ->
-                    if (selectedManufacturerId != value) {
-                        selectedManufacturerId = value
-                        loadCatalogSelection()
-                    }
-                }
-                binding.rvListManufacturerCarToPick.adapter = adapter
+                manufacturerAdapter.submit(catalogManufacturers, selectedManufacturerId)
             }
         }
         catalogViewModel.vehicleTypes.observe(this) { state ->
@@ -156,6 +163,7 @@ class PickCarActivity : SelatActivity() {
                 is CatalogResource.Success -> {
                     val cars = state.data?.items.orEmpty()
                     catalogItemCount = cars.size
+                    catalogAdapter.submit(cars)
                     binding.nsvDataLoading.visibility = View.GONE
                     if (cars.isEmpty()) {
                         binding.manufacturerTarget.text = catalogManufacturers.firstOrNull { it.id == selectedManufacturerId }?.name ?: "Kendaraan"
@@ -165,7 +173,6 @@ class PickCarActivity : SelatActivity() {
                     } else {
                         binding.nsvDataMissing.visibility = View.GONE
                         binding.nsvDataLoad.visibility = View.VISIBLE
-                        catalogAdapter.submit(cars)
                     }
                 }
                 is CatalogResource.Error -> {
@@ -194,7 +201,9 @@ class PickCarActivity : SelatActivity() {
 
     private fun loadCatalogSelection() {
         catalogItemCount = 0
-        catalogAdapter.submit(emptyList())
+        binding.nsvDataLoading.visibility = View.VISIBLE
+        binding.nsvDataMissing.visibility = View.GONE
+        binding.nsvDataLoad.visibility = View.GONE
         catalogViewModel.search(CarCatalogFilter(manufacturerId = selectedManufacturerId, vehicleType = selectedVehicleType), debounce = false)
     }
 

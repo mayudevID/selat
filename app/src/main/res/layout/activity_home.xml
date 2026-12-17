@@ -6,9 +6,9 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
-    <com.factor.bouncy.BouncyNestedScrollView
-        app:fling_animation_size=".7"
-        app:overscroll_animation_size=".7"
+    <androidx.core.widget.NestedScrollView
+
+
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:fillViewport="true">
@@ -178,21 +178,21 @@
 
             <!-- RV SEDAN -->
 
-            <com.factor.bouncy.BouncyRecyclerView
+            <androidx.recyclerview.widget.RecyclerView
                 android:alpha="0"
                 android:id="@+id/rv_list_sedan"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="17dp"
                 android:orientation="horizontal"
-                app:allow_drag_reorder="true"
-                app:allow_item_swipe="false"
+
+
                 app:layout_constraintStart_toStartOf="parent"
                 app:layout_constraintTop_toBottomOf="@id/sedan_text"
-                app:recyclerview_damping_ratio="DAMPING_RATIO_LOW_BOUNCY"
-                app:recyclerview_fling_animation_size=".7"
-                app:recyclerview_overscroll_animation_size=".7"
-                app:recyclerview_stiffness="STIFFNESS_MEDIUM" />
+
+
+
+                />
 
             <!-- LOAD SEDAN -->
 
@@ -280,21 +280,21 @@
 
             <!-- RV SUV -->
 
-            <com.factor.bouncy.BouncyRecyclerView
+            <androidx.recyclerview.widget.RecyclerView
                 android:alpha="0"
                 android:id="@+id/rv_list_suv"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="17dp"
                 android:orientation="horizontal"
-                app:allow_drag_reorder="true"
-                app:allow_item_swipe="false"
+
+
                 app:layout_constraintStart_toStartOf="parent"
                 app:layout_constraintTop_toBottomOf="@id/suv_text"
-                app:recyclerview_damping_ratio="DAMPING_RATIO_LOW_BOUNCY"
-                app:recyclerview_fling_animation_size=".7"
-                app:recyclerview_overscroll_animation_size=".7"
-                app:recyclerview_stiffness="STIFFNESS_MEDIUM" />
+
+
+
+                />
 
             <!-- LOAD SUV -->
 
@@ -318,7 +318,7 @@
 
         </androidx.constraintlayout.widget.ConstraintLayout>
 
-    </com.factor.bouncy.BouncyNestedScrollView>
+    </androidx.core.widget.NestedScrollView>
 
 </androidx.constraintlayout.widget.ConstraintLayout>
 

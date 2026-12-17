@@ -41,6 +41,23 @@ class ListCarManufacturerAdapter(private val listSedan: ArrayList<String>) : Rec
         holder.itemView.margin(right = 8F, left = if (position == 0) 20F else 0F)
     }
 
+    fun submit(values: List<String>) {
+        if (listSedan == values) return
+        val previous = listSedan.toList()
+        val next = values.toList()
+        val diff = androidx.recyclerview.widget.DiffUtil.calculateDiff(object : androidx.recyclerview.widget.DiffUtil.Callback() {
+            override fun getOldListSize() = previous.size
+            override fun getNewListSize() = next.size
+            override fun areItemsTheSame(oldItemPosition: Int, newItemPosition: Int) =
+                previous[oldItemPosition] == next[newItemPosition]
+            override fun areContentsTheSame(oldItemPosition: Int, newItemPosition: Int) =
+                (oldItemPosition == 0) == (newItemPosition == 0)
+        })
+        listSedan.clear()
+        listSedan.addAll(next)
+        diff.dispatchUpdatesTo(this)
+    }
+
     override fun getItemCount(): Int {
         return listSedan.size
     }

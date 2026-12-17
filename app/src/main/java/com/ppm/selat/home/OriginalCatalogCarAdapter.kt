@@ -53,8 +53,20 @@ class OriginalCatalogCarAdapter(private val onClick: (CarCatalogItem) -> Unit) :
     }
 
     fun submit(values: List<CarCatalogItem>) {
+        if (items == values) return
+        val previous = items.toList()
+        val next = values.toList()
+        val diff = androidx.recyclerview.widget.DiffUtil.calculateDiff(object : androidx.recyclerview.widget.DiffUtil.Callback() {
+            override fun getOldListSize() = previous.size
+            override fun getNewListSize() = next.size
+            override fun areItemsTheSame(oldItemPosition: Int, newItemPosition: Int) =
+                previous[oldItemPosition].id == next[newItemPosition].id
+            override fun areContentsTheSame(oldItemPosition: Int, newItemPosition: Int) =
+                previous[oldItemPosition] == next[newItemPosition]
+                    && (oldItemPosition == 0) == (newItemPosition == 0)
+        })
         items.clear()
-        items.addAll(values)
-        notifyDataSetChanged()
+        items.addAll(next)
+        diff.dispatchUpdatesTo(this)
     }
 }

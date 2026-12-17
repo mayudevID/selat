@@ -18,8 +18,38 @@ class CatalogManufacturerPickAdapter(
     selectedId: String?,
     private val onSelected: (String?) -> Unit,
 ) : RecyclerView.Adapter<CatalogManufacturerPickAdapter.Holder>() {
-    private val entries = listOf<CatalogManufacturer?>(null) + manufacturers
-    private var selectedPosition = (manufacturers.indexOfFirst { it.id == selectedId } + 1).coerceAtLeast(0)
+    private var entries = listOf<CatalogManufacturer?>(null) + manufacturers
+    private var selectedManufacturerId = selectedId
+
+    fun submit(manufacturers: List<CatalogManufacturer>, selectedId: String?) {
+        val previousEntries = entries
+        val previousSelection = selectedManufacturerId
+        val nextEntries = listOf<CatalogManufacturer?>(null) + manufacturers
+        entries = nextEntries
+        selectedManufacturerId = selectedId
+        if (previousEntries != nextEntries) {
+            androidx.recyclerview.widget.DiffUtil.calculateDiff(object : androidx.recyclerview.widget.DiffUtil.Callback() {
+                override fun getOldListSize() = previousEntries.size
+                override fun getNewListSize() = nextEntries.size
+                override fun areItemsTheSame(oldItemPosition: Int, newItemPosition: Int) =
+                    previousEntries[oldItemPosition]?.id == nextEntries[newItemPosition]?.id
+                override fun areContentsTheSame(oldItemPosition: Int, newItemPosition: Int): Boolean {
+                    val old = previousEntries[oldItemPosition]
+                    val new = nextEntries[newItemPosition]
+                    return old == new && (old?.id == previousSelection) == (new?.id == selectedId)
+                        && (oldItemPosition == 0) == (newItemPosition == 0)
+                }
+            }).dispatchUpdatesTo(this)
+        } else if (previousSelection != selectedId) {
+            notifySelection(previousSelection, selectedId)
+        }
+    }
+
+    private fun notifySelection(previous: String?, current: String?) {
+        listOf(previous, current).distinct().forEach { id ->
+            entries.indexOfFirst { it?.id == id }.takeIf { it >= 0 }?.let { notifyItemChanged(it) }
+        }
+    }
 
     class Holder(view: View) : RecyclerView.ViewHolder(view) {
         val card = view as CardView
@@ -57,13 +87,18 @@ class CatalogManufacturerPickAdapter(
             holder.logo.setImageResource(logoResource)
             holder.logo.contentDescription = entry?.name ?: "Semua merek"
         }
-        holder.card.setCardBackgroundColor(if (position == selectedPosition) 0xFFFDC500.toInt() else Color.WHITE)
+        holder.card.setCardBackgroundColor(if (entry?.id == selectedManufacturerId) 0xFFFDC500.toInt() else Color.WHITE)
+        holder.card.isSelected = entry?.id == selectedManufacturerId
         holder.itemView.setOnClickListener {
             val clicked = holder.bindingAdapterPosition
             if (clicked != RecyclerView.NO_POSITION) {
-                selectedPosition = clicked
-                notifyDataSetChanged()
-                onSelected(entries[clicked]?.id)
+                val id = entries[clicked]?.id
+                if (id != selectedManufacturerId) {
+                    val previous = selectedManufacturerId
+                    selectedManufacturerId = id
+                    notifySelection(previous, id)
+                    onSelected(id)
+                }
             }
         }
         val density = holder.itemView.resources.displayMetrics.density

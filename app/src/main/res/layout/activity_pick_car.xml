@@ -80,11 +80,12 @@
                         app:layout_constraintStart_toStartOf="parent"
                         app:layout_constraintTop_toBottomOf="@id/pilih_mobil_text" />
 
-                <com.factor.bouncy.BouncyRecyclerView
+                <androidx.recyclerview.widget.RecyclerView
                     android:id="@+id/rv_list_manufacturer_car_to_pick"
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
+                    android:layout_height="68dp"
                     android:layout_marginTop="24dp"
+                    android:nestedScrollingEnabled="false"
                     android:orientation="horizontal"
                     app:layout_constraintTop_toBottomOf="@id/merek_text"
                     tools:layout_editor_absoluteX="0dp" />
@@ -160,101 +161,89 @@
 
     </com.google.android.material.appbar.AppBarLayout>
 
-    <androidx.core.widget.NestedScrollView
-        app:fling_animation_size=".7"
-        app:overscroll_animation_size=".7"
-        android:id="@+id/nsv_data_load"
+    <FrameLayout
+        android:id="@+id/catalog_results"
         android:layout_width="match_parent"
-        android:fillViewport="true"
         android:layout_height="match_parent"
-        app:layout_anchor="@+id/nsv_data_load"
-        app:layout_anchorGravity="top|center"
         app:layout_behavior="@string/appbar_scrolling_view_behavior">
 
-        <androidx.recyclerview.widget.RecyclerView
-            android:id="@+id/rv_list_available_car_to_pick"
-            android:overScrollMode="never"
-            android:nestedScrollingEnabled="false"
-            app:layout_behavior="@string/appbar_scrolling_view_behavior"
+        <FrameLayout
+            android:id="@+id/nsv_data_load"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content" />
+            android:layout_height="match_parent"
+            android:visibility="gone">
 
-    </androidx.core.widget.NestedScrollView>
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/rv_list_available_car_to_pick"
+                android:overScrollMode="never"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent" />
 
-    <androidx.core.widget.NestedScrollView
-        android:layout_marginTop="48dp"
-        app:fling_animation_size=".7"
-        app:overscroll_animation_size=".7"
-        android:id="@+id/nsv_data_loading"
-        android:layout_width="match_parent"
-        android:fillViewport="true"
-        android:layout_height="wrap_content"
-        app:layout_anchor="@+id/nsv_data_loading"
-        app:layout_anchorGravity="top|center"
-        app:layout_behavior="@string/appbar_scrolling_view_behavior">
+        </FrameLayout>
 
-        <com.google.android.material.progressindicator.CircularProgressIndicator
-            android:layout_gravity="center"
-            android:indeterminate="true"
-            app:trackColor="@color/selat_canvas"
-            app:indicatorColor="@color/black"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"/>
+        <FrameLayout
+            android:id="@+id/nsv_data_loading"
+            android:layout_marginTop="48dp"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:visibility="gone">
 
-    </androidx.core.widget.NestedScrollView>
-
-    <androidx.core.widget.NestedScrollView
-        android:layout_marginTop="48dp"
-        app:fling_animation_size=".7"
-        app:overscroll_animation_size=".7"
-        android:id="@+id/nsv_data_missing"
-        android:layout_width="match_parent"
-        android:fillViewport="true"
-        android:layout_height="wrap_content"
-        app:layout_anchor="@+id/nsv_data_missing"
-        app:layout_anchorGravity="top|center"
-        app:layout_behavior="@string/appbar_scrolling_view_behavior">
-
-        <LinearLayout
-            android:layout_gravity="center"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content">
-
-            <TextView
-                android:fontFamily="@font/montserrat_bold"
-                android:textColor="@color/selat_ink"
-                android:text="Toyota"
-                android:id="@+id/manufacturer_target"
+            <com.google.android.material.progressindicator.CircularProgressIndicator
+                android:layout_gravity="center"
+                android:indeterminate="true"
+                app:trackColor="@color/selat_canvas"
+                app:indicatorColor="@color/black"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"/>
 
-            <TextView
-                android:fontFamily="@font/montserrat_regular"
-                android:textColor="@color/selat_ink"
-                android:text=" dengan tipe "
+        </FrameLayout>
+
+        <FrameLayout
+            android:id="@+id/nsv_data_missing"
+            android:layout_marginTop="48dp"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:layout_gravity="center"
                 android:layout_width="wrap_content"
-                android:layout_height="wrap_content"/>
+                android:layout_height="wrap_content">
+    
+                <TextView
+                    android:fontFamily="@font/montserrat_bold"
+                    android:textColor="@color/selat_ink"
+                    android:text="Toyota"
+                    android:id="@+id/manufacturer_target"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"/>
+    
+                <TextView
+                    android:fontFamily="@font/montserrat_regular"
+                    android:textColor="@color/selat_ink"
+                    android:text=" dengan tipe "
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"/>
+    
+                <TextView
+                    android:fontFamily="@font/montserrat_bold"
+                    android:textColor="@color/selat_ink"
+                    android:text="SUV"
+                    android:id="@+id/type_target"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"/>
+    
+                <TextView
+                    android:fontFamily="@font/montserrat_regular"
+                    android:textColor="@color/selat_ink"
+                    android:text=" belum tersedia"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"/>
+    
+            </LinearLayout>
 
-            <TextView
-                android:fontFamily="@font/montserrat_bold"
-                android:textColor="@color/selat_ink"
-                android:text="SUV"
-                android:id="@+id/type_target"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"/>
+        </FrameLayout>
 
-            <TextView
-                android:fontFamily="@font/montserrat_regular"
-                android:textColor="@color/selat_ink"
-                android:text=" belum tersedia"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"/>
-
-        </LinearLayout>
-
-    </androidx.core.widget.NestedScrollView>
-
-
+    </FrameLayout>
 
 </androidx.coordinatorlayout.widget.CoordinatorLayout>
-

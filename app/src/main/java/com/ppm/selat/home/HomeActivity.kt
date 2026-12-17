@@ -60,7 +60,6 @@ class HomeActivity : SelatActivity() {
     private var originalCatalogManufacturers = emptyList<CatalogManufacturer>()
     private lateinit var originalSedanAdapter: OriginalCatalogCarAdapter
     private lateinit var originalOtherAdapter: OriginalCatalogCarAdapter
-    private var originalManufacturerAdapter: ListCarManufacturerAdapter? = null
     private var avatarRequest: Job? = null
     private var avatarOwner: String? = null
     private var avatarPath: String? = null
@@ -99,6 +98,30 @@ class HomeActivity : SelatActivity() {
         binding.rvListSuv.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
         binding.rvListSedan.adapter = originalSedanAdapter
         binding.rvListSuv.adapter = originalOtherAdapter
+        listOf(binding.rvListCarBrands, binding.rvListSedan, binding.rvListSuv).forEach {
+            it.isNestedScrollingEnabled = false
+            it.itemAnimator = null
+        }
+        // Catalog visibility must not depend on the legacy entrance animation.
+        listOf(
+            binding.layoutSearchBar, binding.profileBanner, binding.rvListCarBrands,
+            binding.sedanText, binding.expandSedan, binding.rvListSedan,
+            binding.suvText, binding.expandSuv, binding.rvListSuv,
+            binding.loadSedanCar, binding.loadSuvCar, binding.errorMessage,
+        ).forEach { it.alpha = 1F }
+        listOf(
+            binding.sedanText, binding.expandSedan, binding.rvListSedan,
+            binding.suvText, binding.expandSuv, binding.rvListSuv,
+            binding.loadSedanCar, binding.loadSuvCar, binding.errorMessage,
+        ).forEach { it.visibility = View.GONE }
+        val manufacturerAdapter = ListCarManufacturerAdapter(arrayListOf())
+        manufacturerAdapter.setOnItemClickCallback(object : ListCarManufacturerAdapter.OnItemClickCallback {
+            override fun onItemClicked(data: String) {
+                originalCatalogManufacturers.firstOrNull { it.name == data }?.let { openCatalogSelection(it.id) }
+            }
+            override fun onItemDeleted(data: String) = Unit
+        })
+        binding.rvListCarBrands.adapter = manufacturerAdapter
 
         val openSearch = View.OnClickListener {
             startActivity(Intent(this, SearchCarActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION))
@@ -159,22 +182,14 @@ class HomeActivity : SelatActivity() {
         catalogViewModel.manufacturers.observe(this) { state ->
             if (state is Resource.Success) {
                 originalCatalogManufacturers = state.data.orEmpty()
-                val adapter = ListCarManufacturerAdapter(ArrayList(originalCatalogManufacturers.map { it.name }))
-                adapter.setOnItemClickCallback(object : ListCarManufacturerAdapter.OnItemClickCallback {
-                    override fun onItemClicked(data: String) {
-                        originalCatalogManufacturers.firstOrNull { it.name == data }?.let { openCatalogSelection(it.id) }
-                    }
-                    override fun onItemDeleted(data: String) = Unit
-                })
-                originalManufacturerAdapter = adapter
-                binding.rvListCarBrands.adapter = adapter
+                manufacturerAdapter.submit(originalCatalogManufacturers.map { it.name })
             }
         }
         catalogViewModel.cars.observe(this) { state ->
             when (state) {
                 is Resource.Loading -> {
-                    binding.loadSedanCar.visibility = View.VISIBLE
-                    binding.loadSuvCar.visibility = View.VISIBLE
+                    binding.loadSedanCar.visibility = if (originalCatalogCars.isEmpty()) View.VISIBLE else View.GONE
+                    binding.loadSuvCar.visibility = View.GONE
                     binding.errorMessage.visibility = View.GONE
                 }
                 is Resource.Success -> {
@@ -195,8 +210,7 @@ class HomeActivity : SelatActivity() {
                     binding.expandSuv.visibility = if (others.isEmpty()) View.GONE else View.VISIBLE
                     binding.rvListSuv.visibility = if (others.isEmpty()) View.GONE else View.VISIBLE
                     binding.suvText.updateLayoutParams<ConstraintLayout.LayoutParams> {
-                        topToBottom = binding.rvListSedan.id
-                        topMargin = 30
+                        topToBottom = if (sedans.isEmpty()) binding.rvListCarBrands.id else binding.rvListSedan.id
                     }
                 }
                 is Resource.Error -> {
@@ -214,7 +228,6 @@ class HomeActivity : SelatActivity() {
         }
         catalogViewModel.loadManufacturers()
         catalogViewModel.search(CarCatalogFilter(), debounce = false)
-        Handler(Looper.getMainLooper()).postDelayed({ setUpAnimation() }, 10)
     }
 
     private fun openCatalogDetail(item: CarCatalogItem) {
