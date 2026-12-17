@@ -38,7 +38,7 @@ API suites: `python3 scripts/test_supabase_booking.py` dan `python3 scripts/test
 
 ## Seed dan migration
 
-Seed awal berada di `supabase/seed.sql`. Ia membuat lima manufacturer aktif, dua lokasi aktif, tujuh model aktif, satu model nonaktif, serta beberapa unit internal. Seed sengaja tidak memasukkan foto berlisensi atau metadata image.
+Seed awal berada di `supabase/seed.sql`. Ia membuat lima manufacturer aktif, dua lokasi aktif, tujuh model aktif, satu model nonaktif, serta beberapa unit internal. Seed memasukkan deskripsi tujuh model; metadata foto baru dipublikasikan setelah file berhasil diunggah ke Storage.
 
 Periksa migration yang tertunda terlebih dahulu:
 
@@ -53,6 +53,24 @@ supabase migration up --local
 ```
 
 Perintah ini mempertahankan baris pengguna dan data yang sudah ada. Jangan gunakan reset pada stack pengembangan aktif.
+
+## Foto demo bawaan (tujuh JPEG eksterior)
+
+Referensi foto asli, SHA-1 sumber, nama fotografer dan lisensi terdapat di `supabase/catalog/demo_photos.json`. Gambar merupakan referensi model, bukan bukti warna, varian, atau kondisi unit rental. Script menghasilkan JPEG tanpa crop (maksimum 1600 × 1200), menghapus EXIF, dan membuat CREDITS.md. Foto tidak dibundel ke APK, tidak di-hotlink oleh Android, dan tidak dipublikasikan melalui SQL seed sebelum bytes tersedia. Gunakan foto milik sendiri bila katalog dipakai untuk bisnis nyata.
+
+Dari root repository (Local Supabase berjalan):
+
+```bash
+python3 -m venv .venv-catalog
+source .venv-catalog/bin/activate
+python -m pip install -r scripts/requirements-demo-catalog.txt
+eval "$(supabase status -o env | sed 's/^/export /')"
+export SUPABASE_URL="$API_URL"
+export SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY"
+python scripts/bootstrap_demo_catalog.py --publish
+```
+
+Tidak perlu reset. Script memperbarui deskripsi fixture lama saja, menjaga data yang diedit manual, dan menolak primary image lain melalui bootstrap yang ada. File JPEG, checksum, manifest, credits ada di `supabase/catalog/photos/` (generated, tidak di-commit). Simpan folder tersebut agar byte output tetap sama saat rerun; hasil JPEG yang berbeda dapat memicu konflik primary yang disengaja. Workflow Demo Catalog Assets mencoba menghasilkan ZIP artifact dengan tujuh JPEG dan menguji upload/replay ke stack disposable. ZIP dapat diekstrak ke folder yang sama sebelum menjalankan script; checksum cache menghindari download ulang. Jika sumber gagal diunduh atau hash berbeda, script berhenti; jangan mengganti foto dengan placeholder diam-diam. Bukti upload lokal hanya tersedia setelah perintah publish berhasil. Seed SQL tetap tidak mengisi metadata gambar langsung. Jika database lokal sengaja direset, jalankan publish lagi.
 
 ## Memasukkan gambar katalog sendiri
 

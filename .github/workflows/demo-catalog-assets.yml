@@ -1,0 +1,60 @@
+name: Demo Catalog Assets
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'supabase/catalog/**'
+      - 'scripts/bootstrap_demo_catalog.py'
+      - 'scripts/test_bootstrap_demo_catalog.py'
+      - 'scripts/seed_catalog_images.py'
+      - 'scripts/requirements-demo-catalog.txt'
+      - '.github/workflows/demo-catalog-assets.yml'
+permissions:
+  contents: read
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install image dependency
+        run: python3 -m pip install -r scripts/requirements-demo-catalog.txt
+      - name: Test image preparation and seed manifest
+        run: python3 scripts/test_bootstrap_demo_catalog.py
+      - name: Download and verify source JPEGs
+        run: python3 scripts/bootstrap_demo_catalog.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: selat-demo-catalog-jpegs
+          path: supabase/catalog/photos/
+          if-no-files-found: error
+          retention-days: 30
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.6.0
+      - name: Start disposable Supabase
+        run: |
+          log="$(mktemp)"
+          if ! supabase start > "$log" 2>&1; then
+            rm -f "$log"
+            exit 1
+          fi
+          rm -f "$log"
+      - name: Publish and verify all seven images
+        run: |
+          env_file="$(mktemp)"
+          trap 'rm -f "$env_file"' EXIT
+          supabase status -o env --override-name api.url=SUPABASE_URL > "$env_file"
+          set -a
+          . "$env_file"
+          set +a
+          export SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY"
+          python3 scripts/bootstrap_demo_catalog.py --publish
+          python3 scripts/bootstrap_demo_catalog.py --publish
+      - name: Stop disposable Supabase
+        if: always()
+        run: supabase stop --no-backup

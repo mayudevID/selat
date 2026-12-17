@@ -41,7 +41,7 @@ class OriginalCatalogCarAdapter(private val onClick: (CarCatalogItem) -> Unit) :
             .load(car.primaryImage?.publicUrl)
             .placeholder(R.drawable.ic_catalog_placeholder)
             .error(R.drawable.ic_catalog_placeholder)
-            .centerCrop()
+            .fitCenter()
             .into(holder.image)
         holder.itemView.setOnClickListener { onClick(car) }
         (holder.itemView.layoutParams as? ViewGroup.MarginLayoutParams)?.let {

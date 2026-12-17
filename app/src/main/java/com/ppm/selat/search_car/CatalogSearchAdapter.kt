@@ -41,7 +41,7 @@ class CatalogSearchAdapter(private val onClick: (CarCatalogItem) -> Unit) : Recy
             .load(car.primaryImage?.publicUrl)
             .placeholder(R.drawable.ic_catalog_placeholder)
             .error(R.drawable.ic_catalog_placeholder)
-            .centerCrop()
+            .fitCenter()
             .into(holder.image)
         holder.itemView.setOnClickListener { onClick(car) }
 

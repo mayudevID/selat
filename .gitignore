@@ -19,3 +19,5 @@ local.properties
 /supabase/.temp/
 /supabase/.branches/
 /.kotlin/
+/supabase/catalog/photos/
+/.venv-catalog/

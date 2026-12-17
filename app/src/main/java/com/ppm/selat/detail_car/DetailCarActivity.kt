@@ -142,7 +142,7 @@ class DetailCarActivity : SelatActivity() {
                             .load(image?.publicUrl)
                             .placeholder(R.drawable.ic_catalog_placeholder)
                             .error(R.drawable.ic_catalog_placeholder)
-                            .centerCrop()
+                            .fitCenter()
                             .into(binding.bigImageCar)
                     }
                     binding.bigImageCar.setOnClickListener {
