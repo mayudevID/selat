@@ -9,6 +9,8 @@ ANDROID = "{http://schemas.android.com/apk/res/android}"
 FILES = [
     "app/src/main/res/color/selat_action_text.xml",
     "app/src/main/res/color/selat_danger_action_text.xml",
+    "app/src/main/res/drawable/daihatsu_only_logo.xml",
+    "app/src/main/res/drawable/mitsubishi_only_logo.xml",
     "app/src/main/res/drawable/ic_catalog_placeholder.xml",
     "app/src/main/res/drawable/selat_action_danger.xml",
     "app/src/main/res/drawable/selat_action_primary.xml",
@@ -156,6 +158,24 @@ assert detail_views["maps_display"].get(APP + "layout_constraintTop_toBottomOf")
 activity = (ROOT / "app/src/main/java/com/ppm/selat/detail_car/DetailCarActivity.kt").read_text()
 assert "binding.icon4.visibility = View.GONE" in activity
 print("PASS description alignment without hidden legacy icon spacing")
+
+# Seeded manufacturers must have local drawable symbols. Each new vector has
+# only the source mark path, no opaque rectangular canvas, tint or background.
+adapter = (ROOT / "app/src/main/java/com/ppm/selat/pick_car/CatalogManufacturerPickAdapter.kt").read_text()
+seed = (ROOT / "supabase/seed.sql").read_text()
+for slug, fill in (("daihatsu", "#d32126"), ("mitsubishi", "#e60012")):
+    assert f"'{slug}',true" in seed
+    assert f'"{slug}" -> R.drawable.{slug}_only_logo' in adapter
+    logo = ET.parse(RES / "drawable" / f"{slug}_only_logo.xml").getroot()
+    assert logo.tag == "vector"
+    assert logo.get(ANDROID + "tint") is None
+    assert logo.get(ANDROID + "background") is None
+    assert len(logo) == 1 and logo[0].tag == "group"
+    assert len(logo[0]) == 1 and logo[0][0].tag == "path"
+    assert logo[0][0].get(ANDROID + "fillColor") == fill
+    assert logo[0][0].get(ANDROID + "pathData")
+assert 'else -> R.drawable.all_brands_pick' in adapter
+print("PASS seeded Daihatsu and Mitsubishi transparent local brand symbols")
 
 # WCAG contrast of the authored foreground/background design tokens.
 colors = {el.get("name"): el.text for el in ET.parse(RES / "values/selat_design.xml").getroot()

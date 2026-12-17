@@ -39,3 +39,7 @@ A user screenshot showed a loaded Honda Brio detail without the rental action. T
 ## Device feedback — vehicle description alignment
 
 The Supabase description inherited the legacy address icon's 22dp width and 15dp text margin even when the icon was INVISIBLE. Group the existing icon and text in a horizontal row aligned with the 20dp section heading margin, attach the spacing to the icon, and set only the Supabase icon to GONE. Keep the legacy icon visible; constrain the map action below the row. Nested children are outside MotionLayout's direct child visibility handling. Static regression checks verify the row structure and spacing. CI and device confirmation remain pending.
+
+## Device feedback — missing manufacturer symbols
+
+Daihatsu and Mitsubishi were already seeded as active manufacturers but lacked drawable mappings. Add transparent Vector Drawable symbols sourced from pinned upstream SVG paths, retaining their original red marks, stripping only the separate Daihatsu white canvas and fitting the viewport. Add both slug mappings to the existing catalogue selector; retain unknown-brand fallback and legacy behavior. No database migration or object storage upload required. Provenance and trademark notes: docs/THIRD_PARTY_BRAND_ASSETS.md. Extend static resource validation for both assets. Device appearance and full Android build remain subject to CI/UAT.

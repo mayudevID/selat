@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Manufacturer mark for identification. See docs/THIRD_PARTY_BRAND_ASSETS.md. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="55.65dp"
+    android:height="48dp"
+    android:viewportWidth="480"
+    android:viewportHeight="414">
+    <group android:translateX="-8" android:translateY="-6">
+        <path
+            android:fillColor="#e60012"
+            android:pathData="m248 6 82 139-82 139-82-138zm0 278h160l80 136H328zm0 0H88L8 420h160z" />
+    </group>
+</vector>

@@ -77,6 +77,8 @@ class CatalogManufacturerPickAdapter(
         "toyota" -> R.drawable.toyota_only_logo
         "honda" -> R.drawable.honda_only_logo
         "suzuki" -> R.drawable.suzuki_only_logo
+        "daihatsu" -> R.drawable.daihatsu_only_logo
+        "mitsubishi" -> R.drawable.mitsubishi_only_logo
         "hyundai" -> R.drawable.hyundai_only_logo
         "nissan" -> R.drawable.nissan_only_logo
         else -> R.drawable.all_brands_pick
