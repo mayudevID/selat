@@ -47,8 +47,8 @@ select is((public.cancel_booking((select booking_id from public.get_my_bookings(
   where status = 'cancelled' limit 1))->>'replayed'), 'true', 'repeated cancellation is idempotent');
 
 reset role;
-select throws_ok($update public.bookings set status = 'confirmed'
-  where user_id = '53000000-0000-4000-8000-000000000003' and idempotency_key = 'pg-life-reallocation'$,
+select throws_ok('update public.bookings set status = ''confirmed''
+  where user_id = ''53000000-0000-4000-8000-000000000003'' and idempotency_key = ''pg-life-reallocation''',
   'P6A15', 'INVALID_BOOKING_STATUS', 'cancelled booking cannot be resurrected by a privileged writer');
 
 -- Use a separate pending booking for the confirmed lifecycle scenario.
